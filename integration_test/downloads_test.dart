@@ -66,6 +66,23 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('add-torrent-submit')));
 
+    // Magnets open the file picker in a waiting state until metadata arrives;
+    // the user can choose to download every file without waiting.
+    await _pumpUntilFound(tester, find.byKey(const Key('file-picker-waiting')));
+    await tester.tap(find.byKey(const Key('file-picker-download-all')));
+    await tester.pump();
+
+    // Wait for the dialog and add sheet routes to finish closing.
+    final routeDeadline = DateTime.now().add(const Duration(seconds: 5));
+    while (find.byKey(const Key('file-picker-dialog')).evaluate().isNotEmpty &&
+        DateTime.now().isBefore(routeDeadline)) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('file-picker-dialog')), findsNothing);
+
+    // The magnet keeps running to fetch metadata; no payload can download
+    // before metadata exists.
     await _pumpUntilFound(tester, find.text('Fetching torrent info…'));
 
     expect(engine.currentTorrents, hasLength(1));
@@ -81,6 +98,7 @@ void main() {
       ),
     );
     expect(find.text('Fetching torrent info…'), findsOneWidget);
+    expect(find.byKey(const Key('file-picker-dialog')), findsNothing);
     expect(tester.takeException(), isNull);
 
     // The native engine rejects the same magnet again; the adapter maps it.

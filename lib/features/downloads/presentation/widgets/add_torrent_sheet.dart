@@ -8,9 +8,8 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/secondary_button.dart';
 import '../../../../data/platform/torrent_file_picker.dart';
-import '../../../../data/torrent_engine/torrent_engine.dart';
 import '../../../../data/torrent_engine/torrent_input.dart';
-import '../../application/downloads_controller.dart';
+import '../add_torrent_flow.dart';
 
 enum _AddMode { magnet, file }
 
@@ -105,27 +104,25 @@ class _AddTorrentSheetState extends ConsumerState<AddTorrentSheet> {
       _submitting = true;
       _error = null;
     });
-    try {
-      final controller = ref.read(downloadsControllerProvider.notifier);
-      if (_mode == _AddMode.magnet) {
-        await controller.addMagnet(_magnetController.text.trim());
-      } else {
-        await controller.addTorrentFile(_filePath!.trim());
-      }
-      if (!mounted) return;
+    final bool added;
+    if (_mode == _AddMode.magnet) {
+      added = await addMagnetWithFilePicker(
+        context,
+        ref,
+        _magnetController.text,
+      );
+    } else {
+      added = await addTorrentFileWithFilePicker(
+        context,
+        ref,
+        _filePath!.trim(),
+      );
+    }
+    if (!mounted) return;
+    if (added) {
       Navigator.of(context).pop(true);
-    } on TorrentEngineException catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _submitting = false;
-        _error = error.message;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _submitting = false;
-        _error = 'The torrent could not be added. Try again.';
-      });
+    } else {
+      setState(() => _submitting = false);
     }
   }
 

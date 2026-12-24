@@ -17,21 +17,43 @@ class FakeTorrentEngine implements TorrentEngine {
   TorrentEngineException? addTorrentFileError;
   TorrentEngineException? controlError;
   TorrentEngineException? filesError;
+  TorrentEngineException? filePrioritiesError;
   TorrentEngineException? speedLimitError;
   TorrentEngineConfig? lastConfig;
   int initializeCalls = 0;
   int shutdownCalls = 0;
   int nextTorrentId = 1;
   List<TorrentFile> files = <TorrentFile>[];
-  final List<({String magnetUri, String? savePath, bool startPaused})>
-  addMagnetCalls = <({String magnetUri, String? savePath, bool startPaused})>[];
-  final List<({String filePath, String? savePath, bool startPaused})>
+  final List<
+    ({String magnetUri, String? savePath, bool startPaused, bool stopWhenReady})
+  >
+  addMagnetCalls =
+      <
+        ({
+          String magnetUri,
+          String? savePath,
+          bool startPaused,
+          bool stopWhenReady,
+        })
+      >[];
+  final List<
+    ({String filePath, String? savePath, bool startPaused, bool stopWhenReady})
+  >
   addTorrentFileCalls =
-      <({String filePath, String? savePath, bool startPaused})>[];
+      <
+        ({
+          String filePath,
+          String? savePath,
+          bool startPaused,
+          bool stopWhenReady,
+        })
+      >[];
   final List<int> pauseCalls = <int>[];
   final List<int> resumeCalls = <int>[];
   final List<int> recheckCalls = <int>[];
   final List<int> getFilesCalls = <int>[];
+  final List<({int id, List<int> priorities})> setFilePrioritiesCalls =
+      <({int id, List<int> priorities})>[];
   final List<({int id, bool deleteFiles})> removeCalls =
       <({int id, bool deleteFiles})>[];
   final List<({int downloadLimitBps, int uploadLimitBps})> speedLimitCalls =
@@ -80,11 +102,13 @@ class FakeTorrentEngine implements TorrentEngine {
     String magnetUri, {
     String? savePath,
     bool startPaused = false,
+    bool stopWhenReady = false,
   }) async {
     addMagnetCalls.add((
       magnetUri: magnetUri,
       savePath: savePath,
       startPaused: startPaused,
+      stopWhenReady: stopWhenReady,
     ));
     final gate = addMagnetGate;
     if (gate != null) await gate.future;
@@ -99,11 +123,13 @@ class FakeTorrentEngine implements TorrentEngine {
     String filePath, {
     String? savePath,
     bool startPaused = false,
+    bool stopWhenReady = false,
   }) async {
     addTorrentFileCalls.add((
       filePath: filePath,
       savePath: savePath,
       startPaused: startPaused,
+      stopWhenReady: stopWhenReady,
     ));
     _requireInitialized();
     final error = addTorrentFileError;
@@ -150,6 +176,17 @@ class FakeTorrentEngine implements TorrentEngine {
     final error = filesError;
     if (error != null) throw error;
     return List<TorrentFile>.unmodifiable(files);
+  }
+
+  @override
+  Future<void> setFilePriorities(int id, List<int> priorities) async {
+    setFilePrioritiesCalls.add((
+      id: id,
+      priorities: List<int>.unmodifiable(priorities),
+    ));
+    _requireInitialized();
+    final error = filePrioritiesError;
+    if (error != null) throw error;
   }
 
   @override

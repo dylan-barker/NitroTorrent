@@ -22,12 +22,18 @@ abstract interface class MelonEngineBackend {
     required int uploadLimitBps,
   });
 
-  int addMagnet(String magnetUri, String? savePath, {bool startPaused = false});
+  int addMagnet(
+    String magnetUri,
+    String? savePath, {
+    bool startPaused = false,
+    bool stopWhenReady = false,
+  });
 
   int addTorrentFile(
     String filePath,
     String? savePath, {
     bool startPaused = false,
+    bool stopWhenReady = false,
   });
 
   void setDownloadLimit(int bytesPerSecond);
@@ -44,6 +50,8 @@ abstract interface class MelonEngineBackend {
 
   List<FileInfo> getFiles(int id);
 
+  void setFilePriorities(int torrentId, List<int> priorities);
+
   Future<void> dispose();
 }
 
@@ -55,14 +63,10 @@ typedef MelonEngineBackendFactory = MelonEngineBackend Function();
 /// [TorrentSnapshot] values, and shutdown cancels the subscription and
 /// destroys the session without deleting downloaded files.
 class MelonTorrentEngine implements TorrentEngine {
-  MelonTorrentEngine({
-    MelonEngineBackendFactory? backendFactory,
-    bool Function()? platformSupported,
-  }) : _backendFactory = backendFactory ?? _createBackend,
-       _platformSupported = platformSupported ?? _isEnginePlatform;
+  MelonTorrentEngine({MelonEngineBackendFactory? backendFactory})
+    : _backendFactory = backendFactory ?? _createBackend;
 
   final MelonEngineBackendFactory _backendFactory;
-  final bool Function() _platformSupported;
 
   MelonEngineBackend? _backend;
   // Cancelled in shutdown(), including when initialization fails.
@@ -77,8 +81,6 @@ class MelonTorrentEngine implements TorrentEngine {
   final Map<int, Set<String>> _identitiesByTorrentId = <int, Set<String>>{};
   final Map<int, String> _savePathsByTorrentId = <int, String>{};
   bool _initialized = false;
-
-  static bool _isEnginePlatform() => isEnginePlatformSupported;
 
   static MelonEngineBackend _createBackend() => _MelonLibtorrentBackend();
 
@@ -122,6 +124,7 @@ class MelonTorrentEngine implements TorrentEngine {
     String magnetUri, {
     String? savePath,
     bool startPaused = false,
+    bool stopWhenReady = false,
   }) {
     final link = magnetUri.trim();
     final validationError = magnetLinkValidationError(link);
@@ -137,8 +140,12 @@ class MelonTorrentEngine implements TorrentEngine {
       identityKeys: magnetIdentityKeys(link),
       savePath: savePath,
       failureMessage: 'The magnet link could not be added.',
-      add: (backend, path) =>
-          backend.addMagnet(link, path, startPaused: startPaused),
+      add: (backend, path) => backend.addMagnet(
+        link,
+        path,
+        startPaused: startPaused,
+        stopWhenReady: stopWhenReady,
+      ),
     );
   }
 
@@ -147,6 +154,7 @@ class MelonTorrentEngine implements TorrentEngine {
     String filePath, {
     String? savePath,
     bool startPaused = false,
+    bool stopWhenReady = false,
   }) async {
     final path = filePath.trim();
     final validationError = torrentFileValidationError(path);
@@ -161,8 +169,12 @@ class MelonTorrentEngine implements TorrentEngine {
       identityKeys: identityKeys,
       savePath: savePath,
       failureMessage: 'The torrent file could not be added.',
-      add: (backend, saveDirectory) =>
-          backend.addTorrentFile(path, saveDirectory, startPaused: startPaused),
+      add: (backend, saveDirectory) => backend.addTorrentFile(
+        path,
+        saveDirectory,
+        startPaused: startPaused,
+        stopWhenReady: stopWhenReady,
+      ),
     );
   }
 
@@ -253,15 +265,38 @@ class MelonTorrentEngine implements TorrentEngine {
     }
   }
 
+  @override
+  Future<void> setFilePriorities(int id, List<int> priorities) async {
+    if (priorities.isEmpty) {
+      throw const TorrentEngineException(
+        TorrentEngineErrorKind.invalidInput,
+        'Choose at least one file to download.',
+      );
+    }
+    if (priorities.any((priority) => priority < 0)) {
+      throw const TorrentEngineException(
+        TorrentEngineErrorKind.invalidInput,
+        'File priorities cannot be negative.',
+      );
+    }
+    await _control(
+      failureMessage: 'The file selection could not be applied.',
+      kind: TorrentEngineErrorKind.filesFailed,
+      action: (backend) => backend.setFilePriorities(id, priorities),
+    );
+  }
+
   Future<void> _control({
     required String failureMessage,
     required void Function(MelonEngineBackend backend) action,
+    TorrentEngineErrorKind kind = TorrentEngineErrorKind.controlFailed,
   }) async {
     final backend = _requireBackend();
     try {
       action(backend);
     } catch (error) {
-      throw _controlFailure(failureMessage, error);
+      if (error is TorrentEngineException) rethrow;
+      throw TorrentEngineException(kind, failureMessage, cause: error);
     }
   }
 
@@ -361,13 +396,6 @@ class MelonTorrentEngine implements TorrentEngine {
   }
 
   Future<TorrentSessionInfo> _initialize(TorrentEngineConfig config) async {
-    if (!_platformSupported()) {
-      throw const TorrentEngineException(
-        TorrentEngineErrorKind.unsupportedPlatform,
-        'The torrent engine supports Windows, macOS and Linux only.',
-      );
-    }
-
     final downloadDirectory = config.downloadDirectory.trim();
     if (downloadDirectory.isEmpty) {
       throw const TorrentEngineException(
@@ -647,12 +675,14 @@ class _MelonLibtorrentBackend implements MelonEngineBackend {
     String magnetUri,
     String? savePath, {
     bool startPaused = false,
+    bool stopWhenReady = false,
   }) {
     return MelonLibtorrent.instance.addMagnet(
       magnetUri,
       savePath,
       false,
       startPaused,
+      stopWhenReady,
     );
   }
 
@@ -661,12 +691,14 @@ class _MelonLibtorrentBackend implements MelonEngineBackend {
     String filePath,
     String? savePath, {
     bool startPaused = false,
+    bool stopWhenReady = false,
   }) {
     return MelonLibtorrent.instance.addTorrentFile(
       filePath,
       savePath,
       false,
       startPaused,
+      stopWhenReady,
     );
   }
 
@@ -696,6 +728,11 @@ class _MelonLibtorrentBackend implements MelonEngineBackend {
 
   @override
   List<FileInfo> getFiles(int id) => MelonLibtorrent.instance.getFiles(id);
+
+  @override
+  void setFilePriorities(int torrentId, List<int> priorities) {
+    MelonLibtorrent.instance.setFilePriorities(torrentId, priorities);
+  }
 
   @override
   Stream<Map<int, TorrentInfo>> get torrentUpdates =>

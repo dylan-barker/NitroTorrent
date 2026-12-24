@@ -12,6 +12,7 @@ import '../../../core/widgets/secondary_button.dart';
 import '../../../core/widgets/settings_section.dart';
 import '../../../data/torrent_engine/torrent_engine.dart';
 import '../application/downloads_controller.dart';
+import '../application/file_selection.dart';
 import 'torrent_actions.dart';
 import 'widgets/torrent_status_view.dart';
 
@@ -400,13 +401,41 @@ class _FilesSection extends ConsumerWidget {
             children: <Widget>[_Note('The engine reported no files.')],
           );
         }
+        final savedSelection = ref.watch(
+          torrentSelectedFilesProvider(torrent.id),
+        );
+        final selected = effectiveFileSelection(files, savedSelection);
+        final selectedBytes = files
+            .where((file) => selected.contains(file.index))
+            .fold<int>(0, (sum, file) => sum + file.size);
         return SettingsSection(
           title: 'Files',
           description:
-              '${files.length} files · verified progress reported by the '
-              'engine',
+              '${selected.length} of ${files.length} files selected · '
+              '${formatBytes(selectedBytes)}. Check files to download them; '
+              'changes apply immediately.',
           children: <Widget>[
-            for (final file in files) _TorrentFileRow(file: file),
+            for (final file in files)
+              _TorrentFileRow(
+                file: file,
+                selected: selected.contains(file.index),
+                canDeselect: selected.length > 1,
+                onChanged: (value) {
+                  final next = Set<int>.of(selected);
+                  if (value) {
+                    next.add(file.index);
+                  } else {
+                    next.remove(file.index);
+                  }
+                  updateTorrentFileSelection(
+                    context,
+                    ref,
+                    torrent,
+                    files,
+                    next,
+                  );
+                },
+              ),
           ],
         );
       },
@@ -415,9 +444,17 @@ class _FilesSection extends ConsumerWidget {
 }
 
 class _TorrentFileRow extends StatelessWidget {
-  const _TorrentFileRow({required this.file});
+  const _TorrentFileRow({
+    required this.file,
+    required this.selected,
+    required this.canDeselect,
+    required this.onChanged,
+  });
 
   final TorrentFile file;
+  final bool selected;
+  final bool canDeselect;
+  final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -428,6 +465,7 @@ class _TorrentFileRow extends StatelessWidget {
         ? (file.path.trim().isEmpty ? 'File ${file.index + 1}' : file.path)
         : file.name;
     final showPath = file.path.trim().isNotEmpty && file.path.trim() != name;
+    final enabled = !selected || canDeselect;
 
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -440,6 +478,15 @@ class _TorrentFileRow extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
+              Checkbox(
+                key: ValueKey<String>('details-file-${file.index}'),
+                value: selected,
+                onChanged: enabled
+                    ? (value) => onChanged(value ?? false)
+                    : null,
+                semanticLabel: 'Download $name',
+              ),
+              const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

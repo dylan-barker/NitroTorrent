@@ -260,7 +260,6 @@ class TorrentEngineConfig {
 
 /// Why an engine operation failed, independent of the native library.
 enum TorrentEngineErrorKind {
-  unsupportedPlatform,
   invalidConfiguration,
   initializationFailed,
   shutdownFailed,
@@ -288,19 +287,12 @@ class TorrentEngineException implements Exception {
   String toString() => 'TorrentEngineException(${kind.name}): $message';
 }
 
-/// Whether the torrent engine can run on the current platform.
-bool get isEnginePlatformSupported =>
-    Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+/// NitroTorrent targets Windows desktop only.
+bool get isEnginePlatformSupported => Platform.isWindows;
 
 /// Human-readable platform label for diagnostics.
-String describePlatform() {
-  if (Platform.isWindows) return 'Windows';
-  if (Platform.isMacOS) return 'macOS';
-  if (Platform.isLinux) return 'Linux';
-  if (Platform.isAndroid) return 'Android';
-  if (Platform.isIOS) return 'iOS';
-  return Platform.operatingSystem;
-}
+String describePlatform() =>
+    Platform.isWindows ? 'Windows' : Platform.operatingSystem;
 
 /// App-owned boundary to the native torrent engine.
 ///
@@ -327,28 +319,35 @@ abstract interface class TorrentEngine {
 
   /// Adds a magnet link and returns the engine's torrent id.
   ///
-  /// [savePath] overrides the session default folder when provided. Throws a
-  /// [TorrentEngineException] with [TorrentEngineErrorKind.invalidInput] for a
-  /// malformed link, [TorrentEngineErrorKind.duplicateTorrent] when the
-  /// torrent is already in the session, and
-  /// [TorrentEngineErrorKind.addFailed] for other failures.
+  /// [savePath] overrides the session default folder when provided. When
+  /// [stopWhenReady] is true the engine pauses the torrent as soon as it enters
+  /// a downloading state. For magnets without metadata that includes fetching
+  /// metadata, so callers that need the file list should leave it false.
+  /// Throws a [TorrentEngineException] with
+  /// [TorrentEngineErrorKind.invalidInput] for a malformed link,
+  /// [TorrentEngineErrorKind.duplicateTorrent] when the torrent is already in
+  /// the session, and [TorrentEngineErrorKind.addFailed] for other failures.
   Future<int> addMagnet(
     String magnetUri, {
     String? savePath,
     bool startPaused = false,
+    bool stopWhenReady = false,
   });
 
   /// Adds a `.torrent` file and returns the engine's torrent id.
   ///
-  /// [savePath] overrides the session default folder when provided. Throws a
-  /// [TorrentEngineException] with [TorrentEngineErrorKind.invalidInput] for
-  /// a missing or non-`.torrent` path,
-  /// [TorrentEngineErrorKind.duplicateTorrent] when the torrent is already in
-  /// the session, and [TorrentEngineErrorKind.addFailed] for other failures.
+  /// [savePath] overrides the session default folder when provided. When
+  /// [stopWhenReady] is true the torrent checks existing files and then pauses
+  /// before transferring data. Throws a [TorrentEngineException] with
+  /// [TorrentEngineErrorKind.invalidInput] for a missing or non-`.torrent`
+  /// path, [TorrentEngineErrorKind.duplicateTorrent] when the torrent is
+  /// already in the session, and [TorrentEngineErrorKind.addFailed] for other
+  /// failures.
   Future<int> addTorrentFile(
     String filePath, {
     String? savePath,
     bool startPaused = false,
+    bool stopWhenReady = false,
   });
 
   /// Applies new global speed limits; 0 means unlimited.
@@ -374,6 +373,14 @@ abstract interface class TorrentEngine {
 
   /// Files of the torrent with [id]; empty until metadata is available.
   Future<List<TorrentFile>> getTorrentFiles(int id);
+
+  /// Chooses which files download for the torrent with [id].
+  ///
+  /// One priority per native file index: 0 skips the file, any other value
+  /// downloads it at default priority. The engine has no getter for the
+  /// current selection, so the app owns that state. The engine resumes the
+  /// torrent (and clears stop-when-ready) as part of this call.
+  Future<void> setFilePriorities(int id, List<int> priorities);
 
   /// Stops the session without deleting downloaded files.
   Future<void> shutdown();

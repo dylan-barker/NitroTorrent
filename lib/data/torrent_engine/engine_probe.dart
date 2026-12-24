@@ -116,9 +116,9 @@ class MelonEngineProbe implements EngineProbe {
           'no tray service or system notifications.',
     ),
     EngineFeature(
-      label: 'Mobile platforms (Android, iOS)',
+      label: 'Other platforms (macOS, Linux, mobile)',
       supported: false,
-      note: 'melon_libtorrent supports Windows, macOS and Linux.',
+      note: 'NitroTorrent targets Windows desktop only.',
     ),
   ];
 

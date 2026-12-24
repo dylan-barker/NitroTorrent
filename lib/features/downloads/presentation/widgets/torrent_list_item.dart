@@ -20,6 +20,7 @@ class TorrentListItem extends StatelessWidget {
     required this.torrent,
     this.onTap,
     this.onPauseOrResume,
+    this.isPauseToggleBusy = false,
     this.onRecheck,
     this.onRemove,
   });
@@ -27,11 +28,16 @@ class TorrentListItem extends StatelessWidget {
   final TorrentSnapshot torrent;
   final VoidCallback? onTap;
   final VoidCallback? onPauseOrResume;
+
+  /// Shows a spinner on the quick pause/resume button while its action runs.
+  final bool isPauseToggleBusy;
   final VoidCallback? onRecheck;
   final VoidCallback? onRemove;
 
   bool get _hasMenuActions =>
       onPauseOrResume != null || onRecheck != null || onRemove != null;
+
+  bool get _hasHeaderActions => _hasMenuActions || onPauseOrResume != null;
 
   @override
   Widget build(BuildContext context) {
@@ -90,8 +96,11 @@ class TorrentListItem extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (_hasMenuActions)
-                          const SizedBox(width: 48, height: 48),
+                        if (_hasHeaderActions)
+                          SizedBox(
+                            width: onPauseOrResume != null ? 92 : 48,
+                            height: 48,
+                          ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.xs),
@@ -166,21 +175,49 @@ class TorrentListItem extends StatelessWidget {
               ),
             ),
           ),
-          if (_hasMenuActions)
+          if (_hasHeaderActions)
             Positioned(
               top: 0,
               right: 0,
-              child: PopupMenuButton<_TorrentMenuAction>(
-                key: ValueKey<String>('torrent-menu-${torrent.id}'),
-                tooltip: 'Torrent actions',
-                padding: EdgeInsets.zero,
-                icon: Icon(
-                  Icons.more_vert_rounded,
-                  size: 20,
-                  color: colors.onSurfaceVariant,
-                ),
-                onSelected: _handleMenuAction,
-                itemBuilder: _menuItems,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (onPauseOrResume != null)
+                    IconButton(
+                      key: ValueKey<String>(
+                        'torrent-pause-resume-${torrent.id}',
+                      ),
+                      tooltip: isTorrentPaused(torrent) ? 'Resume' : 'Pause',
+                      padding: EdgeInsets.zero,
+                      onPressed: isPauseToggleBusy ? null : onPauseOrResume,
+                      icon: isPauseToggleBusy
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(
+                              isTorrentPaused(torrent)
+                                  ? Icons.play_arrow_rounded
+                                  : Icons.pause_rounded,
+                              size: 20,
+                              color: colors.onSurfaceVariant,
+                            ),
+                    ),
+                  if (_hasMenuActions)
+                    PopupMenuButton<_TorrentMenuAction>(
+                      key: ValueKey<String>('torrent-menu-${torrent.id}'),
+                      tooltip: 'Torrent actions',
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        Icons.more_vert_rounded,
+                        size: 20,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      onSelected: _handleMenuAction,
+                      itemBuilder: _menuItems,
+                    ),
+                ],
               ),
             ),
         ],

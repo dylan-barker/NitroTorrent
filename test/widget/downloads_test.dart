@@ -373,11 +373,76 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets('inline row button pauses and resumes the torrent', (
+      tester,
+    ) async {
+      final engine = FakeTorrentEngine();
+      await _pumpDownloads(tester, engine);
+      engine.setTorrents(<TorrentSnapshot>[
+        _snapshot(
+          id: 1,
+          name: 'Debian ISO',
+          status: TorrentStatus.downloading,
+          progress: 0.25,
+          totalBytes: 1000,
+          downloadedBytes: 250,
+        ),
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('torrent-pause-resume-1')),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Pause'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey<String>('torrent-pause-resume-1')),
+      );
+      await tester.pumpAndSettle();
+      expect(engine.pauseCalls, <int>[1]);
+      expect(find.text('Torrent paused.'), findsOneWidget);
+
+      engine.setTorrents(<TorrentSnapshot>[
+        _snapshot(
+          id: 1,
+          name: 'Debian ISO',
+          status: TorrentStatus.paused,
+          progress: 0.25,
+          totalBytes: 1000,
+          downloadedBytes: 250,
+        ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Resume'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey<String>('torrent-pause-resume-1')),
+      );
+      await tester.pumpAndSettle();
+      expect(engine.resumeCalls, <int>[1]);
+      expect(find.text('Torrent resumed.'), findsOneWidget);
+    });
   });
 
   group('Add torrent', () {
     testWidgets('validates a magnet link and adds a valid one', (tester) async {
-      final engine = FakeTorrentEngine();
+      final engine = FakeTorrentEngine()
+        ..files = <TorrentFile>[
+          const TorrentFile(
+            index: 0,
+            name: 'video.mkv',
+            path: 'video.mkv',
+            size: 1000,
+            downloadedBytes: 0,
+          ),
+          const TorrentFile(
+            index: 1,
+            name: 'readme.txt',
+            path: 'readme.txt',
+            size: 100,
+            downloadedBytes: 0,
+          ),
+        ];
       final store = FakeTorrentSessionStore();
       await _pumpDownloads(tester, engine, sessionStore: store);
 
@@ -406,17 +471,141 @@ void main() {
         _validMagnet,
       );
       await tester.tap(find.byKey(const Key('add-torrent-submit')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(engine.addMagnetCalls, hasLength(1));
       expect(engine.addMagnetCalls.single.magnetUri, _validMagnet);
       expect(engine.addMagnetCalls.single.savePath, defaultTestDirectory);
+      // Magnets must keep running to fetch metadata; stop-when-ready would
+      // pause them before metadata arrives.
+      expect(engine.addMagnetCalls.single.stopWhenReady, isFalse);
+      expect(engine.addMagnetCalls.single.startPaused, isFalse);
+      // Not remembered until the user confirms the file selection.
+      expect(store.entries, isEmpty);
+      expect(find.byKey(const Key('file-picker-waiting')), findsOneWidget);
+      expect(find.byKey(const Key('file-picker-download-all')), findsOneWidget);
+
+      engine.setTorrents(<TorrentSnapshot>[
+        _snapshot(
+          id: 1,
+          name: 'Ubuntu ISO',
+          status: TorrentStatus.fetchingMetadata,
+          hasMetadata: true,
+          totalBytes: 1100,
+        ),
+      ]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      // Metadata arrived while the picker is open: pause before payload.
+      expect(engine.pauseCalls, <int>[1]);
+      expect(find.byKey(const Key('file-picker-summary')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey<String>('file-option-1')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('file-picker-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(engine.setFilePrioritiesCalls, hasLength(1));
+      expect(engine.setFilePrioritiesCalls.single.id, 1);
+      expect(engine.setFilePrioritiesCalls.single.priorities, <int>[1, 0]);
       expect(store.entries, hasLength(1));
       expect(store.entries.single.source, SavedTorrentSource.magnet);
       expect(store.entries.single.value, _validMagnet);
       expect(store.entries.single.savePath, defaultTestDirectory);
+      expect(store.entries.single.selectedFiles, <int>{0});
       expect(find.byKey(const Key('add-torrent-magnet-field')), findsNothing);
       expect(find.text('Torrent added.'), findsOneWidget);
+    });
+
+    testWidgets('magnet download all waits without metadata and applies all', (
+      tester,
+    ) async {
+      final engine = FakeTorrentEngine();
+      final store = FakeTorrentSessionStore();
+      await _pumpDownloads(tester, engine, sessionStore: store);
+
+      await tester.tap(find.byKey(const Key('downloads-add-empty')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('add-torrent-magnet-field')),
+        _validMagnet,
+      );
+      await tester.tap(find.byKey(const Key('add-torrent-submit')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.byKey(const Key('file-picker-download-all')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(store.entries, hasLength(1));
+      expect(store.entries.single.selectedFiles, isNull);
+      expect(find.text('Torrent added.'), findsOneWidget);
+
+      engine.files = <TorrentFile>[
+        const TorrentFile(
+          index: 0,
+          name: 'a.bin',
+          path: 'a.bin',
+          size: 10,
+          downloadedBytes: 0,
+        ),
+        const TorrentFile(
+          index: 1,
+          name: 'b.bin',
+          path: 'b.bin',
+          size: 20,
+          downloadedBytes: 0,
+        ),
+      ];
+      engine.setTorrents(<TorrentSnapshot>[
+        _snapshot(
+          id: 1,
+          name: 'Ubuntu ISO',
+          status: TorrentStatus.fetchingMetadata,
+          hasMetadata: true,
+        ),
+      ]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pump();
+
+      expect(engine.setFilePrioritiesCalls, hasLength(1));
+      expect(engine.setFilePrioritiesCalls.single.priorities, <int>[1, 1]);
+      // Download all was chosen before metadata, so nothing paused it.
+      expect(engine.pauseCalls, isEmpty);
+    });
+
+    testWidgets('cancelling a pending magnet removes it and records nothing', (
+      tester,
+    ) async {
+      final engine = FakeTorrentEngine();
+      final store = FakeTorrentSessionStore();
+      await _pumpDownloads(tester, engine, sessionStore: store);
+
+      await tester.tap(find.byKey(const Key('downloads-add-empty')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('add-torrent-magnet-field')),
+        _validMagnet,
+      );
+      await tester.tap(find.byKey(const Key('add-torrent-submit')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.byKey(const Key('file-picker-cancel')));
+      await tester.pumpAndSettle();
+
+      expect(engine.removeCalls, hasLength(1));
+      expect(engine.removeCalls.single.id, 1);
+      expect(engine.removeCalls.single.deleteFiles, isFalse);
+      expect(store.entries, isEmpty);
+      expect(find.text('Adding torrent cancelled.'), findsOneWidget);
+      expect(find.byKey(const Key('file-picker-dialog')), findsNothing);
     });
 
     testWidgets('shows duplicate engine errors inline without closing', (
@@ -446,12 +635,27 @@ void main() {
       expect(engine.addMagnetCalls, hasLength(1));
     });
 
-    testWidgets('picks a .torrent file and adds it through the engine', (
+    testWidgets('picks a single-file .torrent and adds it without a picker', (
       tester,
     ) async {
-      final engine = FakeTorrentEngine();
+      final engine = FakeTorrentEngine()
+        ..files = <TorrentFile>[
+          const TorrentFile(
+            index: 0,
+            name: 'debian.iso',
+            path: 'debian.iso',
+            size: 4096,
+            downloadedBytes: 0,
+          ),
+        ];
+      final store = FakeTorrentSessionStore();
       final picker = FakeTorrentFilePicker(path: 'C:/torrents/debian.torrent');
-      await _pumpDownloads(tester, engine, filePicker: picker);
+      await _pumpDownloads(
+        tester,
+        engine,
+        filePicker: picker,
+        sessionStore: store,
+      );
 
       await tester.tap(find.byKey(const Key('downloads-add-empty')));
       await tester.pumpAndSettle();
@@ -472,8 +676,132 @@ void main() {
         'C:/torrents/debian.torrent',
       );
       expect(engine.addTorrentFileCalls.single.savePath, defaultTestDirectory);
+      expect(engine.addTorrentFileCalls.single.startPaused, isTrue);
+      expect(engine.setFilePrioritiesCalls, hasLength(1));
+      expect(engine.setFilePrioritiesCalls.single.priorities, <int>[1]);
+      expect(store.entries, hasLength(1));
+      expect(store.entries.single.selectedFiles, isNull);
+      expect(find.byKey(const Key('file-picker-dialog')), findsNothing);
       expect(find.text('Torrent added.'), findsOneWidget);
     });
+
+    testWidgets('multi-file .torrent shows the file picker immediately', (
+      tester,
+    ) async {
+      final engine = FakeTorrentEngine()
+        ..files = <TorrentFile>[
+          const TorrentFile(
+            index: 0,
+            name: 'video.mkv',
+            path: 'video.mkv',
+            size: 1000,
+            downloadedBytes: 0,
+          ),
+          const TorrentFile(
+            index: 1,
+            name: 'extras.zip',
+            path: 'extras.zip',
+            size: 500,
+            downloadedBytes: 0,
+          ),
+        ];
+      final store = FakeTorrentSessionStore();
+      final picker = FakeTorrentFilePicker(path: 'C:/torrents/debian.torrent');
+      await _pumpDownloads(
+        tester,
+        engine,
+        filePicker: picker,
+        sessionStore: store,
+      );
+
+      await tester.tap(find.byKey(const Key('downloads-add-empty')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('.torrent file'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('add-torrent-choose-file')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('add-torrent-submit')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byKey(const Key('file-picker-dialog')), findsOneWidget);
+      expect(find.textContaining('2 of 2 files'), findsOneWidget);
+      expect(find.textContaining('1.5 KB selected'), findsOneWidget);
+      expect(store.entries, isEmpty);
+
+      await tester.tap(find.byKey(const Key('file-picker-select-none')));
+      await tester.pump();
+      expect(find.textContaining('0 of 2 files'), findsOneWidget);
+      final confirm = tester.widget<FilledButton>(
+        find.byKey(const Key('file-picker-confirm')),
+      );
+      expect(confirm.onPressed, isNull);
+
+      await tester.tap(find.byKey(const Key('file-picker-select-all')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey<String>('file-option-0')));
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('file-picker-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(engine.setFilePrioritiesCalls, hasLength(1));
+      expect(engine.setFilePrioritiesCalls.single.priorities, <int>[0, 1]);
+      expect(store.entries, hasLength(1));
+      expect(store.entries.single.source, SavedTorrentSource.torrentFile);
+      expect(store.entries.single.selectedFiles, <int>{1});
+      expect(find.text('Torrent added.'), findsOneWidget);
+    });
+
+    testWidgets(
+      'cancelling a multi-file .torrent removes the pending torrent',
+      (tester) async {
+        final engine = FakeTorrentEngine()
+          ..files = <TorrentFile>[
+            const TorrentFile(
+              index: 0,
+              name: 'a.bin',
+              path: 'a.bin',
+              size: 10,
+              downloadedBytes: 0,
+            ),
+            const TorrentFile(
+              index: 1,
+              name: 'b.bin',
+              path: 'b.bin',
+              size: 20,
+              downloadedBytes: 0,
+            ),
+          ];
+        final store = FakeTorrentSessionStore();
+        final picker = FakeTorrentFilePicker(
+          path: 'C:/torrents/debian.torrent',
+        );
+        await _pumpDownloads(
+          tester,
+          engine,
+          filePicker: picker,
+          sessionStore: store,
+        );
+
+        await tester.tap(find.byKey(const Key('downloads-add-empty')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('.torrent file'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('add-torrent-choose-file')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('add-torrent-submit')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.byKey(const Key('file-picker-cancel')));
+        await tester.pumpAndSettle();
+
+        expect(engine.removeCalls, hasLength(1));
+        expect(engine.removeCalls.single.deleteFiles, isFalse);
+        expect(store.entries, isEmpty);
+        expect(find.text('Adding torrent cancelled.'), findsOneWidget);
+      },
+    );
 
     testWidgets('rejects a picked file without a .torrent extension and '
         'picker errors', (tester) async {
@@ -731,6 +1059,160 @@ void main() {
         findsOneWidget,
       );
       expect(engine.getFilesCalls, isEmpty);
+    });
+
+    testWidgets(
+      'details file checkboxes apply selection and re-pause paused torrents',
+      (tester) async {
+        final engine = FakeTorrentEngine()
+          ..files = <TorrentFile>[
+            const TorrentFile(
+              index: 0,
+              name: 'video.mkv',
+              path: 'video.mkv',
+              size: 2048,
+              downloadedBytes: 0,
+            ),
+            const TorrentFile(
+              index: 1,
+              name: 'extras.zip',
+              path: 'extras.zip',
+              size: 512,
+              downloadedBytes: 0,
+            ),
+          ];
+        final store = FakeTorrentSessionStore(<SavedTorrentEntry>[
+          const SavedTorrentEntry(
+            key: 'saved',
+            source: SavedTorrentSource.magnet,
+            value: _validMagnet,
+            savePath: defaultTestDirectory,
+            paused: true,
+            selectedFiles: <int>{0},
+          ),
+        ]);
+        await pumpNitroTorrentApp(
+          tester,
+          preferences: await createOnboardedPreferences(),
+          engine: engine,
+          sessionStore: store,
+          surfaceSize: const Size(900, 2400),
+        );
+
+        engine.setTorrents(<TorrentSnapshot>[
+          _snapshot(
+            id: 1,
+            name: 'Debian ISO',
+            status: TorrentStatus.paused,
+            progress: 0.1,
+            totalBytes: 2560,
+            downloadedBytes: 256,
+          ),
+        ]);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.pumpAndSettle();
+
+        expect(engine.setFilePrioritiesCalls, hasLength(1));
+        expect(engine.setFilePrioritiesCalls.single.priorities, <int>[1, 0]);
+        expect(engine.pauseCalls, <int>[1]);
+
+        await tester.tap(find.text('Debian ISO'));
+        await tester.pumpAndSettle();
+
+        final file0 = tester.widget<Checkbox>(
+          find.byKey(const ValueKey<String>('details-file-0')),
+        );
+        final file1 = tester.widget<Checkbox>(
+          find.byKey(const ValueKey<String>('details-file-1')),
+        );
+        expect(file0.value, isTrue);
+        expect(file1.value, isFalse);
+        // The last wanted file cannot be unchecked.
+        expect(file0.onChanged, isNull);
+        expect(find.textContaining('1 of 2 files selected'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey<String>('details-file-1')));
+        await tester.pumpAndSettle();
+
+        expect(engine.setFilePrioritiesCalls, hasLength(2));
+        expect(engine.setFilePrioritiesCalls.last.priorities, <int>[1, 1]);
+        expect(engine.pauseCalls, <int>[1, 1]);
+        expect(store.entries.single.selectedFiles, isNull);
+        expect(find.textContaining('2 of 2 files selected'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey<String>('details-file-0')));
+        await tester.pumpAndSettle();
+
+        expect(engine.setFilePrioritiesCalls, hasLength(3));
+        expect(engine.setFilePrioritiesCalls.last.priorities, <int>[0, 1]);
+        expect(engine.pauseCalls, <int>[1, 1, 1]);
+        expect(store.entries.single.selectedFiles, <int>{1});
+        expect(find.textContaining('1 of 2 files selected'), findsOneWidget);
+
+        engine.filePrioritiesError = const TorrentEngineException(
+          TorrentEngineErrorKind.filesFailed,
+          'The file selection could not be applied.',
+        );
+        await tester.tap(find.byKey(const ValueKey<String>('details-file-0')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('The file selection could not be applied.'),
+          findsOneWidget,
+        );
+        expect(store.entries.single.selectedFiles, <int>{1});
+      },
+    );
+
+    testWidgets('details checkboxes start fully selected for new torrents', (
+      tester,
+    ) async {
+      final engine = FakeTorrentEngine()
+        ..files = <TorrentFile>[
+          const TorrentFile(
+            index: 0,
+            name: 'video.mkv',
+            path: 'video.mkv',
+            size: 2048,
+            downloadedBytes: 0,
+          ),
+          const TorrentFile(
+            index: 1,
+            name: 'extras.zip',
+            path: 'extras.zip',
+            size: 512,
+            downloadedBytes: 0,
+          ),
+        ];
+      await _openDetails(
+        tester,
+        engine,
+        _snapshot(
+          id: 1,
+          name: 'Debian ISO',
+          status: TorrentStatus.downloading,
+          progress: 0.1,
+          totalBytes: 2560,
+          downloadedBytes: 256,
+        ),
+      );
+
+      final file0 = tester.widget<Checkbox>(
+        find.byKey(const ValueKey<String>('details-file-0')),
+      );
+      final file1 = tester.widget<Checkbox>(
+        find.byKey(const ValueKey<String>('details-file-1')),
+      );
+      expect(file0.value, isTrue);
+      expect(file1.value, isTrue);
+
+      await tester.tap(find.byKey(const ValueKey<String>('details-file-0')));
+      await tester.pumpAndSettle();
+
+      expect(engine.setFilePrioritiesCalls, hasLength(1));
+      expect(engine.setFilePrioritiesCalls.single.priorities, <int>[0, 1]);
+      expect(engine.pauseCalls, isEmpty);
+      expect(find.textContaining('1 of 2 files selected'), findsOneWidget);
     });
   });
 }

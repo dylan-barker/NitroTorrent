@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/torrent_engine/torrent_engine.dart';
 import '../application/downloads_controller.dart';
+import '../application/file_selection.dart';
 import 'widgets/torrent_status_view.dart';
 
 /// Pauses or resumes [torrent] through the Downloads controller.
@@ -25,6 +26,39 @@ Future<void> toggleTorrentPause(
   } catch (error) {
     if (!context.mounted) return;
     _showMessage(context, _actionError(error));
+  }
+}
+
+/// Applies a new file selection for [torrent] and remembers it.
+///
+/// The engine resumes a torrent when priorities change, so a paused torrent is
+/// paused again afterwards.
+Future<void> updateTorrentFileSelection(
+  BuildContext context,
+  WidgetRef ref,
+  TorrentSnapshot torrent,
+  List<TorrentFile> files,
+  Set<int> selectedIndexes,
+) async {
+  final priorities = buildFilePriorities(files, selectedIndexes);
+  if (priorities == null) {
+    _showMessage(context, 'Choose at least one file to download.');
+    return;
+  }
+  final storedSelection = selectsAllFiles(files, selectedIndexes)
+      ? null
+      : selectedIndexes;
+  final wasPaused = isTorrentPaused(torrent);
+  final controller = ref.read(downloadsControllerProvider.notifier);
+  try {
+    await controller.updateFileSelection(
+      id: torrent.id,
+      priorities: priorities,
+      selectedFiles: storedSelection,
+    );
+    if (wasPaused) await controller.pauseTorrent(torrent.id);
+  } catch (error) {
+    if (context.mounted) _showMessage(context, _actionError(error));
   }
 }
 

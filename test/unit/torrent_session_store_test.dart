@@ -36,12 +36,37 @@ void main() {
         source: SavedTorrentSource.torrentFile,
         value: '/app/torrents/one.torrent',
         savePath: '/other',
+        selectedFiles: <int>{2, 0},
+      ),
+      SavedTorrentEntry(
+        key: 'file-3',
+        source: SavedTorrentSource.torrentFile,
+        value: '/app/torrents/two.torrent',
+        savePath: '/other',
+        selectedFiles: <int>{1},
       ),
     ];
 
     await store.write(entries);
 
     expect(await store.read(), entries);
+  });
+
+  test('parses saved selections and ignores invalid selection items', () async {
+    final prefs = await _preferences(<String, Object>{
+      PreferenceKeys.torrentSession:
+          '[{"key":"ok","source":"magnet","value":"magnet:?xt=urn:btih:'
+          '0123456789abcdef0123456789abcdef01234567","savePath":"/d",'
+          '"selectedFiles":[1,0,1,-2,"x"]},'
+          '{"key":"none","source":"magnet","value":"magnet:?xt=urn:btih:'
+          '0123456789abcdef0123456789abcdef01234567","savePath":"/d",'
+          '"selectedFiles":[]}]',
+    });
+    final entries = await FileTorrentSessionStore(prefs).read();
+
+    expect(entries, hasLength(2));
+    expect(entries.first.selectedFiles, <int>{0, 1});
+    expect(entries.last.selectedFiles, isNull);
   });
 
   test('ignores malformed session data and invalid entries', () async {

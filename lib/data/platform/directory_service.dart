@@ -166,8 +166,8 @@ class PlatformDirectoryService implements DirectoryService {
 
   DirectoryValidation _validationFor(FileSystemException error) {
     final code = error.osError?.errorCode;
-    // Windows ERROR_ACCESS_DENIED is 5; POSIX EPERM is 1 and EACCES is 13.
-    if (code == 5 || code == 1 || code == 13) {
+    // Windows ERROR_ACCESS_DENIED is 5.
+    if (code == 5) {
       return const DirectoryValidation.invalid(
         DirectoryProblem.permissionDenied,
         'NitroTorrent doesn’t have permission to write to that folder. '
@@ -185,25 +185,11 @@ class PlatformDirectoryService implements DirectoryService {
   );
 }
 
-/// Explains why the folder picker is needed on the current platform.
+/// Explains why the folder picker is needed on Windows.
 String directoryAccessExplanation() {
-  if (Platform.isMacOS) {
-    return 'macOS protects your files. Downloads is available by default; for '
-        'other folders, the folder picker grants NitroTorrent access only to '
-        'the folder you choose. Write access is checked before continuing.';
-  }
-  if (Platform.isWindows) {
-    return 'NitroTorrent saves files in the folder you choose. If Windows '
-        'blocks writing to a protected location, choose a folder in your user '
-        'profile or another place you can write to.';
-  }
-  if (Platform.isLinux) {
-    return 'NitroTorrent needs write permission for the folder you choose. If '
-        'the folder is protected, pick one in your home folder or adjust its '
-        'permissions.';
-  }
-  return 'Choose a folder where NitroTorrent is allowed to write downloaded '
-      'files.';
+  return 'NitroTorrent saves files in the folder you choose. If Windows '
+      'blocks writing to a protected location, choose a folder in your user '
+      'profile or another place you can write to.';
 }
 
 final directoryServiceProvider = Provider<DirectoryService>((ref) {

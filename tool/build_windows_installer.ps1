@@ -18,12 +18,22 @@ if (-not $iscc) {
 }
 
 if (-not $SkipBuild) {
+  if (-not (Get-Command flutter -ErrorAction SilentlyContinue)) {
+    throw 'Flutter not found on PATH.'
+  }
+  Write-Host 'Cleaning previous build...'
+  flutter clean
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  flutter pub get
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  Write-Host 'Building Windows release...'
   flutter build windows --release
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
+Write-Host 'Compiling installer...'
 & $iscc (Join-Path $root 'installer\NitroTorrent.iss')
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $installer = Join-Path $root 'build\installer\NitroTorrent-Setup.exe'
-Write-Output "Installer: $installer"
+Write-Host "Installer: $installer"

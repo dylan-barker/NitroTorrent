@@ -21,6 +21,7 @@ class SavedTorrentEntry {
     required this.value,
     required this.savePath,
     this.paused = false,
+    this.selectedFiles,
   });
 
   /// Stable app-side id used to update or remove this entry.
@@ -37,23 +38,30 @@ class SavedTorrentEntry {
   /// Whether the user had paused this torrent.
   final bool paused;
 
-  SavedTorrentEntry copyWith({bool? paused}) {
+  /// Native file indexes the user chose to download, or null when every file
+  /// is wanted.
+  final Set<int>? selectedFiles;
+
+  SavedTorrentEntry copyWith({bool? paused, Set<int>? selectedFiles}) {
     return SavedTorrentEntry(
       key: key,
       source: source,
       value: value,
       savePath: savePath,
       paused: paused ?? this.paused,
+      selectedFiles: selectedFiles ?? this.selectedFiles,
     );
   }
 
   Map<String, Object?> toJson() {
+    final selected = selectedFiles;
     return <String, Object?>{
       'key': key,
       'source': source.name,
       'value': value,
       'savePath': savePath,
       'paused': paused,
+      if (selected != null) 'selectedFiles': selected.toList()..sort(),
     };
   }
 
@@ -63,6 +71,7 @@ class SavedTorrentEntry {
     final value = json['value'];
     final savePath = json['savePath'];
     final paused = json['paused'];
+    final rawSelected = json['selectedFiles'];
     if (key is! String ||
         key.isEmpty ||
         value is! String ||
@@ -77,12 +86,21 @@ class SavedTorrentEntry {
       if (candidate.name == sourceName) source = candidate;
     }
     if (source == null) return null;
+    Set<int>? selectedFiles;
+    if (rawSelected is List) {
+      final parsed = <int>{
+        for (final item in rawSelected)
+          if (item is int && item >= 0) item,
+      };
+      if (parsed.isNotEmpty) selectedFiles = parsed;
+    }
     return SavedTorrentEntry(
       key: key,
       source: source,
       value: value,
       savePath: savePath,
       paused: paused is bool && paused,
+      selectedFiles: selectedFiles,
     );
   }
 
@@ -94,11 +112,19 @@ class SavedTorrentEntry {
             other.source == source &&
             other.value == value &&
             other.savePath == savePath &&
-            other.paused == paused;
+            other.paused == paused &&
+            setEquals(other.selectedFiles, selectedFiles);
   }
 
   @override
-  int get hashCode => Object.hash(key, source, value, savePath, paused);
+  int get hashCode => Object.hash(
+    key,
+    source,
+    value,
+    savePath,
+    paused,
+    selectedFiles == null ? null : Object.hashAllUnordered(selectedFiles!),
+  );
 }
 
 /// Persistence for the app's remembered torrent session.

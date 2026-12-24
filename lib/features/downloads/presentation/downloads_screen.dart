@@ -28,10 +28,6 @@ class DownloadsScreen extends ConsumerWidget {
     if (query.filter != TorrentFilter.all) {
       ref.read(downloadsQueryProvider.notifier).setFilter(TorrentFilter.all);
     }
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Torrent added.')));
   }
 
   @override
@@ -191,20 +187,38 @@ class DownloadsScreen extends ConsumerWidget {
 }
 
 /// Watches one torrent so engine progress changes rebuild only that row.
-class _TorrentRow extends ConsumerWidget {
+class _TorrentRow extends ConsumerStatefulWidget {
   const _TorrentRow({super.key, required this.torrentId});
 
   final int torrentId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final torrent = ref.watch(torrentSnapshotProvider(torrentId));
+  ConsumerState<_TorrentRow> createState() => _TorrentRowState();
+}
+
+class _TorrentRowState extends ConsumerState<_TorrentRow> {
+  bool _pauseToggleBusy = false;
+
+  Future<void> _togglePause(TorrentSnapshot torrent) async {
+    if (_pauseToggleBusy) return;
+    setState(() => _pauseToggleBusy = true);
+    try {
+      await toggleTorrentPause(context, ref, torrent);
+    } finally {
+      if (mounted) setState(() => _pauseToggleBusy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final torrent = ref.watch(torrentSnapshotProvider(widget.torrentId));
     if (torrent == null) return const SizedBox.shrink();
 
     return TorrentListItem(
       torrent: torrent,
       onTap: () => context.push(AppRoutes.torrentDetails(torrent.id)),
-      onPauseOrResume: () => toggleTorrentPause(context, ref, torrent),
+      onPauseOrResume: () => _togglePause(torrent),
+      isPauseToggleBusy: _pauseToggleBusy,
       onRecheck: () => recheckTorrent(context, ref, torrent),
       onRemove: () => removeTorrentWithConfirmation(context, ref, torrent),
     );
