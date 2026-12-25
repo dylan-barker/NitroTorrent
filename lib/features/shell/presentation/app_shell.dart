@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
-import '../../../core/widgets/app_logo.dart';
+import '../../../core/widgets/app_toast.dart';
+import '../../downloads/application/downloads_controller.dart';
 import '../../downloads/presentation/add_torrent_flow.dart';
+import 'widgets/app_sidebar.dart';
 import 'widgets/torrent_drop_area.dart';
 
 /// Adaptive navigation shell: bottom navigation on compact widths,
@@ -50,6 +52,21 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
 
+    ref.listen<AsyncValue<TorrentCompletedEvent>>(
+      torrentCompletedEventsProvider,
+      (previous, next) {
+        final event = next.value;
+        if (event == null || next.isLoading || next.hasError) return;
+        if (previous != null && identical(previous.value, event)) return;
+        if (!context.mounted) return;
+        showAppToast(
+          context,
+          'Download completed: ${event.name}',
+          kind: AppToastKind.success,
+        );
+      },
+    );
+
     return TorrentDropArea(
       enable: !_handlingDrop,
       onTorrentFiles: (paths) {
@@ -92,37 +109,10 @@ class _AppShellState extends ConsumerState<AppShell> {
           return Scaffold(
             body: Row(
               children: <Widget>[
-                NavigationRail(
+                AppSidebar(
                   selectedIndex: widget.navigationShell.currentIndex,
                   onDestinationSelected: _selectBranch,
-                  extended: isExtended,
-                  labelType: isExtended
-                      ? NavigationRailLabelType.none
-                      : NavigationRailLabelType.all,
-                  leading: Padding(
-                    padding: EdgeInsets.symmetric(
-                      vertical: AppSpacing.md,
-                      horizontal: isExtended ? AppSpacing.lg : AppSpacing.sm,
-                    ),
-                    child: _BrandMark(showWordmark: isExtended),
-                  ),
-                  destinations: const <NavigationRailDestination>[
-                    NavigationRailDestination(
-                      icon: Icon(Icons.download_outlined),
-                      selectedIcon: Icon(Icons.download_rounded),
-                      label: Text('Downloads'),
-                    ),
-                    NavigationRailDestination(
-                      icon: Icon(Icons.settings_outlined),
-                      selectedIcon: Icon(Icons.settings_rounded),
-                      label: Text('Settings'),
-                    ),
-                  ],
-                ),
-                VerticalDivider(
-                  width: 1,
-                  thickness: 1,
-                  color: colors.outlineVariant,
+                  expanded: isExtended,
                 ),
                 Expanded(child: widget.navigationShell),
               ],
@@ -131,27 +121,5 @@ class _AppShellState extends ConsumerState<AppShell> {
         },
       ),
     );
-  }
-}
-
-class _BrandMark extends StatelessWidget {
-  const _BrandMark({required this.showWordmark});
-
-  final bool showWordmark;
-
-  @override
-  Widget build(BuildContext context) {
-    if (showWordmark) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          const AppLogo(size: 40, semanticLabel: null),
-          const SizedBox(width: AppSpacing.md),
-          Text('NitroTorrent', style: context.textTheme.titleMedium),
-        ],
-      );
-    }
-
-    return const AppLogo(size: 40);
   }
 }

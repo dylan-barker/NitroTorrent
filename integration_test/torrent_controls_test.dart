@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:nitro_torrent/data/torrent_engine/melon_torrent_engine.dart';
+import 'package:libtorrent_dart/libtorrent_dart.dart' show loadTorrentFile;
+import 'package:nitro_torrent/data/torrent_engine/libtorrent_dart_engine.dart';
 import 'package:nitro_torrent/data/torrent_engine/torrent_engine.dart';
 
 const String _magnet =
@@ -63,7 +64,7 @@ void main() {
       if (directory.existsSync()) directory.deleteSync(recursive: true);
     });
 
-    final engine = MelonTorrentEngine();
+    final engine = LibtorrentDartEngine();
     await engine.initialize(
       TorrentEngineConfig(downloadDirectory: directory.path),
     );
@@ -113,8 +114,12 @@ void main() {
       ..writeAsStringSync('hello');
     final torrentFile = File('${directory.path}/one.torrent')
       ..writeAsBytesSync(_oneFileTorrent());
+    final partFile = File(
+      '${directory.path}${Platform.pathSeparator}.'
+      '${loadTorrentFile(torrentFile.path).infohashHex}.parts',
+    )..writeAsStringSync('parts');
 
-    final engine = MelonTorrentEngine();
+    final engine = LibtorrentDartEngine();
     await engine.initialize(
       TorrentEngineConfig(downloadDirectory: directory.path),
     );
@@ -137,6 +142,7 @@ void main() {
     }
 
     final keptId = await addCompleteTorrent();
+    expect(partFile.existsSync(), isTrue);
     await engine.removeTorrent(keptId, deleteFiles: false);
     await _waitFor(
       tester,
@@ -144,6 +150,7 @@ void main() {
       description: 'torrent to be removed with files kept',
     );
     expect(dataFile.existsSync(), isTrue);
+    expect(partFile.existsSync(), isFalse);
 
     final deletedId = await addCompleteTorrent();
     await engine.removeTorrent(deletedId, deleteFiles: true);
@@ -178,7 +185,7 @@ void main() {
     final torrentFile = File('${directory.path}/two.torrent')
       ..writeAsBytesSync(_twoFileTorrent());
 
-    final engine = MelonTorrentEngine();
+    final engine = LibtorrentDartEngine();
     await engine.initialize(
       TorrentEngineConfig(downloadDirectory: directory.path),
     );

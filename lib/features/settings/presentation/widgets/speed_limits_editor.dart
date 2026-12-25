@@ -8,6 +8,7 @@ import '../../../../app/engine_settings_controller.dart';
 import '../../../../core/format/speed_limit_format.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/speed_limit_field.dart';
 
@@ -116,22 +117,16 @@ class _SpeedLimitsEditorState extends ConsumerState<SpeedLimitsEditor> {
         }
         _saving = false;
       });
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      messenger
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Speed limits saved.')));
+      showAppToast(context, 'Speed limits saved.', kind: AppToastKind.success);
     } catch (error) {
       debugPrint('[NitroTorrent] Saving speed limits failed: $error');
       if (!mounted) return;
       setState(() => _saving = false);
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      messenger
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Couldn’t save speed limits. Try again.'),
-          ),
-        );
+      showAppToast(
+        context,
+        'Couldn’t save speed limits. Try again.',
+        kind: AppToastKind.error,
+      );
     }
   }
 

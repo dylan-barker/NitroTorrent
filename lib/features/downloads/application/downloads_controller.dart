@@ -11,6 +11,14 @@ import 'file_selection.dart';
 import 'torrent_metadata.dart';
 import 'torrent_session_service.dart';
 
+/// One-shot notification that a torrent reached 100% and was stopped.
+@immutable
+class TorrentCompletedEvent {
+  const TorrentCompletedEvent(this.name);
+
+  final String name;
+}
+
 /// Owns the engine session used by the Downloads list.
 ///
 /// Initializes the session for the saved download folder, mirrors engine
@@ -21,6 +29,26 @@ class DownloadsController extends AsyncNotifier<Map<int, TorrentSnapshot>> {
   /// paused as soon as metadata arrives so payload data does not download
   /// while the picker is open.
   final Set<int> _pendingMagnetIds = <int>{};
+
+  /// Completed torrents the app has already auto-paused (or found paused), so
+  /// the 500ms snapshot poll does not pause them again. Cleared when a
+  /// torrent stops being complete (e.g. recheck).
+  final Set<int> _autoPausedCompletedIds = <int>{};
+
+  /// Completed torrents already announced (or seeded at startup as already
+  /// complete, which must not toast on launch).
+  final Set<int> _announcedCompletedIds = <int>{};
+
+  /// Restored torrent ids whose first snapshot has not been seen yet. A
+  /// restored torrent that is already complete must stay silent and stopped.
+  final Set<int> _restoredStartupIds = <int>{};
+
+  /// One-shot names of torrents that just completed, for a UI toast.
+  final StreamController<TorrentCompletedEvent> _completedEvents =
+      StreamController<TorrentCompletedEvent>.broadcast();
+
+  /// Emits the display name of each torrent as it completes and auto-pauses.
+  Stream<TorrentCompletedEvent> get completedEvents => _completedEvents.stream;
 
   @override
   Future<Map<int, TorrentSnapshot>> build() async {
@@ -48,13 +76,25 @@ class DownloadsController extends AsyncNotifier<Map<int, TorrentSnapshot>> {
     final session = ref.read(torrentSessionServiceProvider);
     await session.restore();
     if (!ref.mounted) return engine.currentTorrents;
+    _restoredStartupIds.addAll(session.restoredTorrentIds);
     ref
         .read(torrentFileSelectionProvider.notifier)
         .hydrate(session.selectionsByTorrentId);
 
+    // Torrents already complete at startup stay silent: seed the announced
+    // set so relaunching does not toast for them, and the paused set for
+    // ones already stopped. An unpaused complete torrent from an older
+    // session is still auto-paused by the watcher below.
+    for (final torrent in engine.currentTorrents.values) {
+      if (!torrent.isComplete) continue;
+      _announcedCompletedIds.add(torrent.id);
+      if (torrent.isPaused) _autoPausedCompletedIds.add(torrent.id);
+    }
+
     final subscription = engine.snapshots.listen(
       (torrents) {
         _pausePendingMagnetsOnMetadata(engine, torrents);
+        _pauseCompletedTorrents(engine, torrents);
         if (ref.mounted) state = AsyncData(torrents);
       },
       onError: (Object error, StackTrace stackTrace) {
@@ -71,6 +111,10 @@ class DownloadsController extends AsyncNotifier<Map<int, TorrentSnapshot>> {
     );
     ref.onDispose(() {
       _pendingMagnetIds.clear();
+      _autoPausedCompletedIds.clear();
+      _announcedCompletedIds.clear();
+      _restoredStartupIds.clear();
+      unawaited(_completedEvents.close());
       unawaited(subscription.cancel());
     });
 
@@ -116,6 +160,62 @@ class DownloadsController extends AsyncNotifier<Map<int, TorrentSnapshot>> {
     );
   }
 
+  /// NitroTorrent never seeds: a torrent that reaches 100% is paused (and
+  /// the pause persisted) exactly once, then announced for a toast. A torrent
+  /// that stops being complete (recheck) is forgotten so it can complete —
+  /// and be stopped — again.
+  void _pauseCompletedTorrents(
+    TorrentEngine engine,
+    Map<int, TorrentSnapshot> torrents,
+  ) {
+    for (final id in _restoredStartupIds.toList()) {
+      final torrent = torrents[id];
+      if (torrent == null) continue;
+      _restoredStartupIds.remove(id);
+      if (!torrent.isComplete) continue;
+      _announcedCompletedIds.add(id);
+      if (torrent.isPaused) _autoPausedCompletedIds.add(id);
+    }
+
+    for (final torrent in torrents.values) {
+      if (!torrent.isComplete) {
+        _autoPausedCompletedIds.remove(torrent.id);
+        _announcedCompletedIds.remove(torrent.id);
+        continue;
+      }
+      if (torrent.isPaused) {
+        _autoPausedCompletedIds.add(torrent.id);
+        continue;
+      }
+      if (!_autoPausedCompletedIds.add(torrent.id)) continue;
+      final announce = !_announcedCompletedIds.contains(torrent.id);
+      final name = torrent.name.trim().isEmpty ? 'Torrent' : torrent.name;
+      unawaited(_pauseCompletedTorrent(engine, torrent.id, name, announce));
+    }
+  }
+
+  Future<void> _pauseCompletedTorrent(
+    TorrentEngine engine,
+    int id,
+    String name,
+    bool announce,
+  ) async {
+    try {
+      await engine.pauseTorrent(id);
+      await ref.read(torrentSessionServiceProvider).setPaused(id, paused: true);
+    } catch (error) {
+      debugPrint(
+        '[NitroTorrent] Could not pause completed torrent $id: $error',
+      );
+      // Allow the next snapshot poll to retry.
+      _autoPausedCompletedIds.remove(id);
+      return;
+    }
+    if (!announce || !ref.mounted || _completedEvents.isClosed) return;
+    if (!_announcedCompletedIds.add(id)) return;
+    _completedEvents.add(TorrentCompletedEvent(name));
+  }
+
   /// Adds the `.torrent` file at [filePath] paused so nothing downloads before
   /// the user chooses files. The torrent is not remembered until
   /// [confirmTorrentFileAdded].
@@ -133,6 +233,9 @@ class DownloadsController extends AsyncNotifier<Map<int, TorrentSnapshot>> {
   /// Forgets a torrent that was added but cancelled before file selection.
   Future<void> cancelPendingTorrent(int id) => _control((engine) async {
     _pendingMagnetIds.remove(id);
+    _autoPausedCompletedIds.remove(id);
+    _announcedCompletedIds.remove(id);
+    _restoredStartupIds.remove(id);
     await engine.removeTorrent(id, deleteFiles: false);
     await ref.read(torrentSessionServiceProvider).forgetTorrent(id);
     ref.read(torrentFileSelectionProvider.notifier).clear(id);
@@ -242,6 +345,8 @@ class DownloadsController extends AsyncNotifier<Map<int, TorrentSnapshot>> {
   });
 
   Future<void> resumeTorrent(int id) => _control((engine) async {
+    // A completed torrent never seeds again.
+    if (engine.currentTorrents[id]?.isComplete == true) return;
     await engine.resumeTorrent(id);
     await ref.read(torrentSessionServiceProvider).setPaused(id, paused: false);
   });
@@ -253,6 +358,9 @@ class DownloadsController extends AsyncNotifier<Map<int, TorrentSnapshot>> {
   Future<void> removeTorrent(int id, {required bool deleteFiles}) =>
       _control((engine) async {
         _pendingMagnetIds.remove(id);
+        _autoPausedCompletedIds.remove(id);
+        _announcedCompletedIds.remove(id);
+        _restoredStartupIds.remove(id);
         await engine.removeTorrent(id, deleteFiles: deleteFiles);
         await ref.read(torrentSessionServiceProvider).forgetTorrent(id);
         ref.read(torrentFileSelectionProvider.notifier).clear(id);
@@ -286,6 +394,13 @@ final downloadsControllerProvider =
       // retries would repeatedly try to start the native session.
       retry: (retryCount, error) => null,
     );
+
+/// Names of torrents that just completed and were auto-paused, for toasts.
+final torrentCompletedEventsProvider = StreamProvider<TorrentCompletedEvent>((
+  ref,
+) {
+  return ref.watch(downloadsControllerProvider.notifier).completedEvents;
+});
 
 /// Files of one torrent, loaded when the details screen has metadata.
 final torrentFilesProvider = FutureProvider.autoDispose

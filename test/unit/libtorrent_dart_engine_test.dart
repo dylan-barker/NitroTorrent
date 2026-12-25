@@ -3,16 +3,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:melon_libtorrent/melon_libtorrent.dart';
-import 'package:nitro_torrent/data/torrent_engine/melon_torrent_engine.dart';
+import 'package:nitro_torrent/data/torrent_engine/libtorrent_dart_engine.dart';
 import 'package:nitro_torrent/data/torrent_engine/torrent_engine.dart';
 
-class _FakeBackend implements MelonEngineBackend {
-  final StreamController<Map<int, TorrentInfo>> updates =
-      StreamController<Map<int, TorrentInfo>>.broadcast();
+class _FakeBackend implements LibtorrentDartBackend {
+  final StreamController<Map<int, EngineTorrentInfo>> updates =
+      StreamController<Map<int, EngineTorrentInfo>>.broadcast();
 
   @override
-  Map<int, TorrentInfo> torrents = <int, TorrentInfo>{};
+  Map<int, EngineTorrentInfo> torrents = <int, EngineTorrentInfo>{};
 
   @override
   String libraryVersion = '2.1.2';
@@ -64,13 +63,13 @@ class _FakeBackend implements MelonEngineBackend {
   Object? filePrioritiesError;
   final List<({int id, bool deleteFiles})> removeCalls =
       <({int id, bool deleteFiles})>[];
-  List<FileInfo> files = <FileInfo>[];
+  List<EngineFileInfo> files = <EngineFileInfo>[];
   final List<int> downloadLimitCalls = <int>[];
   final List<int> uploadLimitCalls = <int>[];
   Object? speedLimitError;
 
   @override
-  Stream<Map<int, TorrentInfo>> get torrentUpdates => updates.stream;
+  Stream<Map<int, EngineTorrentInfo>> get torrentUpdates => updates.stream;
 
   @override
   Future<void> initialize({
@@ -160,7 +159,7 @@ class _FakeBackend implements MelonEngineBackend {
   }
 
   @override
-  List<FileInfo> getFiles(int id) {
+  List<EngineFileInfo> getFiles(int id) {
     getFilesCalls.add(id);
     final error = filesError;
     if (error != null) throw error;
@@ -196,25 +195,25 @@ class _FakeBackend implements MelonEngineBackend {
     if (error != null) throw error;
   }
 
-  void emit(Map<int, TorrentInfo> next) {
+  void emit(Map<int, EngineTorrentInfo> next) {
     torrents = next;
-    updates.add(Map<int, TorrentInfo>.unmodifiable(next));
+    updates.add(Map<int, EngineTorrentInfo>.unmodifiable(next));
   }
 
   void emitError(Object error) => updates.addError(error, StackTrace.current);
 }
 
-TorrentInfo _info({
+EngineTorrentInfo _info({
   int id = 1,
   String name = 'Debian ISO',
   String savePath = '/downloads',
 }) {
-  return TorrentInfo(
+  return EngineTorrentInfo(
     id: id,
     name: name,
     savePath: savePath,
     errorMsg: '',
-    state: TorrentState.downloading,
+    state: EngineTorrentState.downloading,
     progress: 0.25,
     downloadRate: 1000,
     uploadRate: 100,
@@ -226,7 +225,6 @@ TorrentInfo _info({
     isPaused: false,
     isFinished: false,
     hasMetadata: true,
-    queuePosition: -1,
     knownPeers: 8,
     trackerCount: 3,
     workingTrackers: 2,
@@ -243,7 +241,7 @@ void main() {
 
   test('starts idle and shutdown before initialize is a no-op', () async {
     var factoryCalls = 0;
-    final engine = MelonTorrentEngine(
+    final engine = LibtorrentDartEngine(
       backendFactory: () {
         factoryCalls++;
         return _FakeBackend();
@@ -261,8 +259,9 @@ void main() {
   });
 
   test('initialize forwards configuration and maps initial torrents', () async {
-    final backend = _FakeBackend()..torrents = <int, TorrentInfo>{1: _info()};
-    final engine = MelonTorrentEngine(backendFactory: () => backend);
+    final backend = _FakeBackend()
+      ..torrents = <int, EngineTorrentInfo>{1: _info()};
+    final engine = LibtorrentDartEngine(backendFactory: () => backend);
 
     final session = await engine.initialize(config);
 
@@ -280,7 +279,7 @@ void main() {
 
   test('initialize forwards global speed limits', () async {
     final backend = _FakeBackend();
-    final engine = MelonTorrentEngine(backendFactory: () => backend);
+    final engine = LibtorrentDartEngine(backendFactory: () => backend);
 
     await engine.initialize(
       const TorrentEngineConfig(
@@ -296,7 +295,7 @@ void main() {
 
   test('repeated initialize returns the running session', () async {
     final backend = _FakeBackend();
-    final engine = MelonTorrentEngine(backendFactory: () => backend);
+    final engine = LibtorrentDartEngine(backendFactory: () => backend);
 
     final first = await engine.initialize(config);
     final second = await engine.initialize(
@@ -311,7 +310,7 @@ void main() {
   test('concurrent initialize shares one backend start', () async {
     final gate = Completer<void>();
     final backend = _FakeBackend()..initializeGate = gate;
-    final engine = MelonTorrentEngine(backendFactory: () => backend);
+    final engine = LibtorrentDartEngine(backendFactory: () => backend);
 
     final first = engine.initialize(config);
     final second = engine.initialize(config);
@@ -329,11 +328,11 @@ void main() {
 
   test('maps backend updates into app snapshots', () async {
     final backend = _FakeBackend();
-    final engine = MelonTorrentEngine(backendFactory: () => backend);
+    final engine = LibtorrentDartEngine(backendFactory: () => backend);
     await engine.initialize(config);
 
     final update = engine.snapshots.first;
-    backend.emit(<int, TorrentInfo>{7: _info(id: 7, name: 'Ubuntu ISO')});
+    backend.emit(<int, EngineTorrentInfo>{7: _info(id: 7, name: 'Ubuntu ISO')});
 
     final torrents = await update;
     expect(torrents.keys, <int>[7]);
@@ -343,7 +342,7 @@ void main() {
 
   test('maps backend stream errors to TorrentEngineException', () async {
     final backend = _FakeBackend();
-    final engine = MelonTorrentEngine(backendFactory: () => backend);
+    final engine = LibtorrentDartEngine(backendFactory: () => backend);
     await engine.initialize(config);
 
     final error = expectLater(
@@ -363,7 +362,7 @@ void main() {
 
   test('an unexpected backend stream end surfaces an error', () async {
     final backend = _FakeBackend();
-    final engine = MelonTorrentEngine(backendFactory: () => backend);
+    final engine = LibtorrentDartEngine(backendFactory: () => backend);
     await engine.initialize(config);
 
     final error = expectLater(
@@ -384,7 +383,7 @@ void main() {
   test('wraps backend initialization failures and allows retry', () async {
     final backend = _FakeBackend()
       ..initializeError = StateError('native library missing');
-    final engine = MelonTorrentEngine(backendFactory: () => backend);
+    final engine = LibtorrentDartEngine(backendFactory: () => backend);
 
     await expectLater(
       engine.initialize(config),
@@ -409,7 +408,7 @@ void main() {
 
   test('rejects invalid configuration', () async {
     var factoryCalls = 0;
-    final engine = MelonTorrentEngine(
+    final engine = LibtorrentDartEngine(
       backendFactory: () {
         factoryCalls++;
         return _FakeBackend();
@@ -463,7 +462,7 @@ void main() {
     'shutdown cancels updates, disposes the backend and can restart',
     () async {
       final backends = <_FakeBackend>[];
-      final engine = MelonTorrentEngine(
+      final engine = LibtorrentDartEngine(
         backendFactory: () {
           final backend = _FakeBackend();
           backends.add(backend);
@@ -501,7 +500,7 @@ void main() {
     'shutdown reports backend disposal failures after cleaning up',
     () async {
       final backend = _FakeBackend()..disposeError = StateError('close failed');
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       await expectLater(
@@ -528,7 +527,7 @@ void main() {
   test('initialize waits for an in-progress shutdown', () async {
     final gate = Completer<void>();
     final backends = <_FakeBackend>[];
-    final engine = MelonTorrentEngine(
+    final engine = LibtorrentDartEngine(
       backendFactory: () {
         final backend = _FakeBackend();
         if (backends.isEmpty) backend.disposeGate = gate;
@@ -561,7 +560,7 @@ void main() {
 
     test('forwards a magnet link and an explicit save path', () async {
       final backend = _FakeBackend();
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       final id = await engine.addMagnet(
@@ -581,7 +580,7 @@ void main() {
 
     test('uses the session download folder when savePath is omitted', () async {
       final backend = _FakeBackend();
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       await engine.addMagnet(validMagnet);
@@ -591,12 +590,12 @@ void main() {
 
     test('keeps the add save path when a native snapshot omits it', () async {
       final backend = _FakeBackend();
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
       final id = await engine.addMagnet(validMagnet, savePath: '/custom');
 
       final update = engine.snapshots.first;
-      backend.emit(<int, TorrentInfo>{id: _info(id: id, savePath: '')});
+      backend.emit(<int, EngineTorrentInfo>{id: _info(id: id, savePath: '')});
 
       final torrents = await update;
       expect(torrents[id]?.savePath, '/custom');
@@ -604,7 +603,7 @@ void main() {
 
     test('forwards .torrent paths and returns the backend id', () async {
       final backend = _FakeBackend();
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       final id = await engine.addTorrentFile(
@@ -626,7 +625,7 @@ void main() {
 
     test('validates input before starting a session', () async {
       var factoryCalls = 0;
-      final engine = MelonTorrentEngine(
+      final engine = LibtorrentDartEngine(
         backendFactory: () {
           factoryCalls++;
           return _FakeBackend();
@@ -657,7 +656,7 @@ void main() {
     });
 
     test('rejects adding while no session is initialized', () async {
-      final engine = MelonTorrentEngine(backendFactory: _FakeBackend.new);
+      final engine = LibtorrentDartEngine(backendFactory: _FakeBackend.new);
 
       await expectLater(
         engine.addMagnet(validMagnet),
@@ -674,7 +673,7 @@ void main() {
     test('maps duplicate backend errors to duplicateTorrent', () async {
       final backend = _FakeBackend()
         ..addMagnetError = Exception('duplicate torrent');
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       await expectLater(
@@ -697,7 +696,7 @@ void main() {
 
     test('rejects the same magnet before calling the backend twice', () async {
       final backend = _FakeBackend();
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       await engine.addMagnet(validMagnet);
@@ -717,7 +716,7 @@ void main() {
 
     test('rejects hex and Base32 forms of the same v1 magnet', () async {
       final backend = _FakeBackend();
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       await engine.addMagnet(
@@ -748,7 +747,7 @@ void main() {
         final file = File('${directory.path}/test.torrent');
         await file.writeAsBytes(utf8.encode('d4:infod4:name4:testee'));
         final backend = _FakeBackend();
-        final engine = MelonTorrentEngine(backendFactory: () => backend);
+        final engine = LibtorrentDartEngine(backendFactory: () => backend);
         await engine.initialize(config);
 
         await engine.addTorrentFile(file.path);
@@ -769,7 +768,7 @@ void main() {
     test('wraps other backend errors as addFailed', () async {
       final backend = _FakeBackend()
         ..addTorrentFileError = StateError('invalid bencoded data');
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       await expectLater(
@@ -802,7 +801,7 @@ void main() {
 
     test('forwards pause, resume and recheck', () async {
       final backend = _FakeBackend();
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       await engine.pauseTorrent(4);
@@ -816,7 +815,7 @@ void main() {
 
     test('applies speed limits to the running backend', () async {
       final backend = _FakeBackend();
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       await engine.applySpeedLimits(
@@ -832,7 +831,7 @@ void main() {
       'rejects negative speed limits without touching the backend',
       () async {
         final backend = _FakeBackend();
-        final engine = MelonTorrentEngine(backendFactory: () => backend);
+        final engine = LibtorrentDartEngine(backendFactory: () => backend);
         await engine.initialize(config);
 
         await expectLater(
@@ -852,7 +851,7 @@ void main() {
     test('maps speed limit failures to settingsFailed', () async {
       final backend = _FakeBackend()
         ..speedLimitError = StateError('limit failed');
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       await expectLater(
@@ -869,7 +868,7 @@ void main() {
 
     test('remove forwards the explicit delete-files choice', () async {
       final backend = _FakeBackend();
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       await engine.removeTorrent(3, deleteFiles: false);
@@ -883,7 +882,7 @@ void main() {
 
     test('removing a torrent releases its duplicate identity', () async {
       final backend = _FakeBackend();
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       final id = await engine.addMagnet(magnet);
@@ -896,17 +895,16 @@ void main() {
 
     test('maps backend files into app models', () async {
       final backend = _FakeBackend()
-        ..files = <FileInfo>[
-          const FileInfo(
+        ..files = <EngineFileInfo>[
+          const EngineFileInfo(
             index: 0,
             name: 'video.mkv',
             path: 'folder/video.mkv',
             size: 200,
-            isStreamable: true,
             downloadedBytes: 50,
           ),
         ];
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       final files = await engine.getTorrentFiles(2);
@@ -923,7 +921,7 @@ void main() {
 
     test('forwards file priorities to the backend', () async {
       final backend = _FakeBackend();
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       await engine.setFilePriorities(7, <int>[1, 0, 1]);
@@ -936,7 +934,7 @@ void main() {
     test('validates file priorities and maps failures', () async {
       final backend = _FakeBackend()
         ..filePrioritiesError = StateError('priority failure');
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       await expectLater(
@@ -976,7 +974,7 @@ void main() {
       final backend = _FakeBackend()
         ..controlError = StateError('native failure')
         ..filesError = StateError('file failure');
-      final engine = MelonTorrentEngine(backendFactory: () => backend);
+      final engine = LibtorrentDartEngine(backendFactory: () => backend);
       await engine.initialize(config);
 
       await expectLater(
@@ -1008,7 +1006,7 @@ void main() {
     });
 
     test('controls reject calls before initialization', () async {
-      final engine = MelonTorrentEngine(backendFactory: _FakeBackend.new);
+      final engine = LibtorrentDartEngine(backendFactory: _FakeBackend.new);
 
       await expectLater(
         engine.resumeTorrent(1),

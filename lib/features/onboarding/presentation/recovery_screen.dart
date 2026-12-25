@@ -6,6 +6,7 @@ import '../../../app/directory_guard.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_logo.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/download_directory_editor.dart';
 import '../../../core/widgets/secondary_button.dart';
 
@@ -40,16 +41,11 @@ class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
       // The router will move on to the main app.
       return;
     }
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text(
-            'That folder is still unavailable. Choose another folder.',
-          ),
-        ),
-      );
+    showAppToast(
+      context,
+      'That folder is still unavailable. Choose another folder.',
+      kind: AppToastKind.error,
+    );
   }
 
   @override

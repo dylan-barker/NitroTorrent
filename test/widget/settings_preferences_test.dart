@@ -10,12 +10,7 @@ import '../helpers/test_app.dart';
 const Size _wideSurface = Size(1200, 2000);
 
 Future<void> _openSettings(WidgetTester tester) async {
-  await tester.tap(
-    find.descendant(
-      of: find.byType(NavigationRail),
-      matching: find.byIcon(Icons.settings_outlined),
-    ),
-  );
+  await tester.tap(find.byKey(const Key('sidebar-nav-settings')));
   await tester.pumpAndSettle();
 }
 

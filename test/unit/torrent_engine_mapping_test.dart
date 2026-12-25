@@ -1,14 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:melon_libtorrent/melon_libtorrent.dart';
-import 'package:nitro_torrent/data/torrent_engine/melon_torrent_engine.dart';
+import 'package:nitro_torrent/data/torrent_engine/libtorrent_dart_engine.dart';
 import 'package:nitro_torrent/data/torrent_engine/torrent_engine.dart';
 
-TorrentInfo _info({
+EngineTorrentInfo _info({
   int id = 1,
   String name = 'Debian ISO',
   String savePath = '/downloads',
   String errorMsg = '',
-  TorrentState state = TorrentState.downloading,
+  EngineTorrentState state = EngineTorrentState.downloading,
   double progress = 0.5,
   int downloadRate = 1000,
   int uploadRate = 100,
@@ -20,14 +19,13 @@ TorrentInfo _info({
   bool isPaused = false,
   bool isFinished = false,
   bool hasMetadata = true,
-  int queuePosition = -1,
   int knownPeers = 8,
   int trackerCount = 3,
   int workingTrackers = 2,
   int failedTrackers = 1,
   int dhtNodes = 50,
 }) {
-  return TorrentInfo(
+  return EngineTorrentInfo(
     id: id,
     name: name,
     savePath: savePath,
@@ -44,7 +42,6 @@ TorrentInfo _info({
     isPaused: isPaused,
     isFinished: isFinished,
     hasMetadata: hasMetadata,
-    queuePosition: queuePosition,
     knownPeers: knownPeers,
     trackerCount: trackerCount,
     workingTrackers: workingTrackers,
@@ -54,71 +51,92 @@ TorrentInfo _info({
 }
 
 void main() {
-  group('mapMelonTorrentStatus', () {
+  group('mapEngineTorrentStatus', () {
     test('maps every native state to an app state', () {
       expect(
-        mapMelonTorrentStatus(_info(state: TorrentState.checkingFiles)),
+        mapEngineTorrentStatus(_info(state: EngineTorrentState.checkingFiles)),
         TorrentStatus.checking,
       );
       expect(
-        mapMelonTorrentStatus(_info(state: TorrentState.checkingResume)),
+        mapEngineTorrentStatus(_info(state: EngineTorrentState.checkingResume)),
         TorrentStatus.checking,
       );
       expect(
-        mapMelonTorrentStatus(_info(state: TorrentState.allocating)),
+        mapEngineTorrentStatus(_info(state: EngineTorrentState.allocating)),
         TorrentStatus.checking,
       );
       expect(
-        mapMelonTorrentStatus(_info(state: TorrentState.downloadingMetadata)),
+        mapEngineTorrentStatus(
+          _info(state: EngineTorrentState.downloadingMetadata),
+        ),
         TorrentStatus.fetchingMetadata,
       );
       expect(
-        mapMelonTorrentStatus(_info(state: TorrentState.downloading)),
+        mapEngineTorrentStatus(_info(state: EngineTorrentState.downloading)),
         TorrentStatus.downloading,
       );
       expect(
-        mapMelonTorrentStatus(
-          _info(state: TorrentState.finished, isFinished: true),
+        mapEngineTorrentStatus(
+          _info(state: EngineTorrentState.finished, isFinished: true),
         ),
         TorrentStatus.completed,
       );
       expect(
-        mapMelonTorrentStatus(
-          _info(state: TorrentState.seeding, isFinished: true),
+        mapEngineTorrentStatus(
+          _info(state: EngineTorrentState.seeding, isFinished: true),
         ),
-        TorrentStatus.seeding,
+        TorrentStatus.completed,
       );
       expect(
-        mapMelonTorrentStatus(_info(state: TorrentState.unknown)),
+        mapEngineTorrentStatus(_info(state: EngineTorrentState.unknown)),
         TorrentStatus.unknown,
       );
     });
 
     test('error text and native error state map to error', () {
       expect(
-        mapMelonTorrentStatus(
-          _info(state: TorrentState.downloading, errorMsg: 'disk full'),
+        mapEngineTorrentStatus(
+          _info(state: EngineTorrentState.downloading, errorMsg: 'disk full'),
         ),
         TorrentStatus.error,
       );
       expect(
-        mapMelonTorrentStatus(_info(state: TorrentState.error, isPaused: true)),
+        mapEngineTorrentStatus(
+          _info(state: EngineTorrentState.error, isPaused: true),
+        ),
         TorrentStatus.error,
       );
     });
 
-    test('pause overrides a non-error state', () {
+    test('pause overrides an unfinished native state', () {
       expect(
-        mapMelonTorrentStatus(
-          _info(state: TorrentState.seeding, isPaused: true),
+        mapEngineTorrentStatus(
+          _info(
+            state: EngineTorrentState.seeding,
+            isFinished: false,
+            isPaused: true,
+          ),
         ),
         TorrentStatus.paused,
+      );
+    });
+
+    test('finished wins over paused and seeding', () {
+      expect(
+        mapEngineTorrentStatus(
+          _info(
+            state: EngineTorrentState.seeding,
+            isFinished: true,
+            isPaused: true,
+          ),
+        ),
+        TorrentStatus.completed,
       );
     });
   });
 
   test('copies snapshot fields and clamps numeric edge cases', () {
-    final snapshot = mapMelonTorrentInfo(
+    final snapshot = mapEngineTorrentInfo(
       _info(
         progress: 1.7,
         errorMsg: '  permission denied  ',
@@ -155,7 +173,7 @@ void main() {
   test(
     'empty error text becomes a null message and progress is clamped low',
     () {
-      final snapshot = mapMelonTorrentInfo(
+      final snapshot = mapEngineTorrentInfo(
         _info(progress: -0.2, errorMsg: '   '),
       );
 

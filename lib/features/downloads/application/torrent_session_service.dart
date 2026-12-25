@@ -20,6 +20,7 @@ class TorrentSessionService {
   List<SavedTorrentEntry>? _entries;
   Future<void>? _restoring;
   final Map<int, String> _keysByTorrentId = <int, String>{};
+  final Set<int> _restoredTorrentIds = <int>{};
   final Map<int, Set<int>> _selectionsByTorrentId = <int, Set<int>>{};
   int _sequence = 0;
 
@@ -51,6 +52,7 @@ class TorrentSessionService {
           ),
         };
         _keysByTorrentId[id] = entry.key;
+        _restoredTorrentIds.add(id);
         if (selection != null) {
           _selectionsByTorrentId[id] = selection;
           unawaited(_applySavedSelectionWhenReady(id, entry));
@@ -182,8 +184,12 @@ class TorrentSessionService {
   Map<int, Set<int>> get selectionsByTorrentId =>
       Map<int, Set<int>>.unmodifiable(_selectionsByTorrentId);
 
+  /// Torrent ids restored from storage for this engine session.
+  Set<int> get restoredTorrentIds => Set<int>.unmodifiable(_restoredTorrentIds);
+
   Future<void> forgetTorrent(int torrentId) async {
     final key = _keysByTorrentId.remove(torrentId);
+    _restoredTorrentIds.remove(torrentId);
     _selectionsByTorrentId.remove(torrentId);
     if (key == null) return;
     final entries = await _load();

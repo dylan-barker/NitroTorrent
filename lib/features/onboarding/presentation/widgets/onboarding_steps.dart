@@ -54,7 +54,47 @@ class WelcomeStep extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         const SizedBox(height: AppSpacing.lg),
-        const Center(child: AppLogo(size: 88, semanticLabel: null)),
+        Center(
+          child: SizedBox(
+            width: 148,
+            height: 148,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: <Color>[
+                    colors.primary.withValues(alpha: 0.28),
+                    colors.tertiary.withValues(alpha: 0.12),
+                    colors.primary.withValues(alpha: 0),
+                  ],
+                  stops: const <double>[0, 0.58, 1],
+                ),
+              ),
+              child: Center(
+                child: Container(
+                  width: 108,
+                  height: 108,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.surfaceContainerLow,
+                    border: Border.all(
+                      color: colors.primary.withValues(alpha: 0.18),
+                    ),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: colors.primary.withValues(alpha: 0.18),
+                        blurRadius: 28,
+                        offset: const Offset(0, 12),
+                      ),
+                    ],
+                  ),
+                  child: const AppLogo(size: 80, semanticLabel: null),
+                ),
+              ),
+            ),
+          ),
+        ),
         const SizedBox(height: AppSpacing.xl),
         Text(
           'Welcome to NitroTorrent',

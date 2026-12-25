@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nitro_torrent/data/torrent_engine/torrent_engine.dart';
 import 'package:nitro_torrent/features/settings/presentation/settings_screen.dart';
+import 'package:nitro_torrent/features/shell/presentation/widgets/app_sidebar.dart';
 
 import '../helpers/fake_torrent_engine.dart';
 import '../helpers/test_app.dart';
@@ -39,6 +40,7 @@ void main() {
 
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
+      expect(find.byType(AppSidebar), findsNothing);
       expect(find.widgetWithText(AppBar, 'NitroTorrent'), findsOneWidget);
       expect(find.text('No torrents yet'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Add torrent'), findsOneWidget);
@@ -101,24 +103,19 @@ void main() {
       expect(find.text('No torrents yet'), findsOneWidget);
     });
 
-    testWidgets('medium layout uses a navigation rail', (tester) async {
+    testWidgets('medium layout uses a desktop sidebar', (tester) async {
       await pumpNitroTorrentApp(
         tester,
         preferences: await createOnboardedPreferences(),
         surfaceSize: const Size(900, 800),
       );
 
-      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(AppSidebar), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
-      expect(find.text('Downloads'), findsOneWidget);
+      expect(find.text('Downloads'), findsWidgets);
       expect(find.text('Settings'), findsOneWidget);
 
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.byIcon(Icons.settings_outlined),
-        ),
-      );
+      await tester.tap(find.byKey(const Key('sidebar-nav-settings')));
       await tester.pumpAndSettle();
 
       expect(find.byType(SettingsScreen), findsOneWidget);
@@ -132,10 +129,14 @@ void main() {
         surfaceSize: const Size(1440, 900),
       );
 
-      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-      expect(rail.extended, isTrue);
+      final sidebar = tester.widget<AppSidebar>(find.byType(AppSidebar));
+      expect(sidebar.expanded, isTrue);
+      expect(
+        tester.getSize(find.byKey(const Key('sidebar-nav-downloads'))).height,
+        greaterThanOrEqualTo(64),
+      );
       expect(find.text('NitroTorrent'), findsWidgets);
-      expect(find.text('Downloads'), findsOneWidget);
+      expect(find.text('Downloads'), findsWidgets);
       expect(find.text('Settings'), findsOneWidget);
     });
   });
@@ -238,7 +239,7 @@ void main() {
       expect(find.byKey(const Key('file-picker-dialog')), findsNothing);
     });
 
-    testWidgets('dropping an unsupported file shows an error snackbar', (
+    testWidgets('dropping an unsupported file shows an error toast', (
       tester,
     ) async {
       final engine = FakeTorrentEngine();

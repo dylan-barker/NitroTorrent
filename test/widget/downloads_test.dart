@@ -220,8 +220,74 @@ void main() {
       expect(find.text('Downloading'), findsOneWidget);
       expect(find.text('25%'), findsOneWidget);
       expect(find.text('1 MB / 4 MB'), findsOneWidget);
-      expect(find.text('1.5 KB/s'), findsOneWidget);
-      expect(find.text('512 B/s'), findsOneWidget);
+      expect(find.text('1.5 KB/s'), findsWidgets);
+      expect(find.text('512 B/s'), findsWidgets);
+    });
+
+    testWidgets('summary aggregates live speeds and status counts', (
+      tester,
+    ) async {
+      final engine = FakeTorrentEngine();
+      await _pumpDownloads(tester, engine);
+
+      engine.setTorrents(<TorrentSnapshot>[
+        _snapshot(
+          id: 1,
+          name: 'Active',
+          status: TorrentStatus.downloading,
+          totalBytes: 100,
+          downloadedBytes: 50,
+          downloadRateBps: 1500,
+          uploadRateBps: 500,
+        ),
+        _snapshot(
+          id: 2,
+          name: 'Paused',
+          status: TorrentStatus.paused,
+          totalBytes: 100,
+          downloadedBytes: 20,
+        ),
+        _snapshot(
+          id: 3,
+          name: 'Done',
+          status: TorrentStatus.completed,
+          progress: 1,
+          totalBytes: 100,
+          downloadedBytes: 100,
+        ),
+      ]);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(const Key('downloads-summary')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('downloads-summary-download')),
+          matching: find.text('1.5 KB/s'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('downloads-summary-upload')),
+          matching: find.text('500 B/s'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('downloads-summary-active')),
+          matching: find.text('1 active'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('downloads-summary-completed')),
+          matching: find.text('1 completed'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('shows metadata fetching without inventing size or percent', (
@@ -885,18 +951,38 @@ void main() {
 
       expect(find.text('Trackers'), findsOneWidget);
       expect(
-        find.textContaining('Named tracker addresses are not exposed'),
+        find.textContaining('Tracker addresses and per-tracker status'),
         findsOneWidget,
       );
       expect(find.text('Connected peers'), findsOneWidget);
       expect(find.text('DHT nodes'), findsOneWidget);
       expect(
-        find.textContaining('Peer addresses are not exposed'),
+        find.textContaining('Only connection counts are shown here'),
         findsOneWidget,
       );
       expect(find.text('Save folder'), findsOneWidget);
       expect(find.text('Engine torrent id'), findsOneWidget);
       expect(find.text('Pause'), findsOneWidget);
+    });
+
+    testWidgets('completed torrent details hide pause and resume', (
+      tester,
+    ) async {
+      final engine = FakeTorrentEngine();
+      final complete = _snapshot(
+        id: 1,
+        name: 'Debian ISO',
+        status: TorrentStatus.completed,
+        progress: 1,
+        totalBytes: 1000,
+        downloadedBytes: 1000,
+      );
+      await _openDetails(tester, engine, complete);
+
+      expect(find.text('Completed'), findsWidgets);
+      expect(find.byKey(const Key('details-pause-resume')), findsNothing);
+      expect(find.byKey(const Key('details-recheck')), findsOneWidget);
+      expect(find.byKey(const Key('details-remove')), findsOneWidget);
     });
 
     testWidgets('pauses, resumes and rechecks through the engine', (

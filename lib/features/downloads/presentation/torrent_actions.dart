@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../data/torrent_engine/torrent_engine.dart';
 import '../application/downloads_controller.dart';
 import '../application/file_selection.dart';
@@ -13,6 +14,8 @@ Future<void> toggleTorrentPause(
   WidgetRef ref,
   TorrentSnapshot torrent,
 ) async {
+  // Completed torrents never seed again; there is nothing to pause/resume.
+  if (torrent.isComplete) return;
   final wasPaused = isTorrentPaused(torrent);
   final controller = ref.read(downloadsControllerProvider.notifier);
   try {
@@ -25,7 +28,7 @@ Future<void> toggleTorrentPause(
     _showMessage(context, wasPaused ? 'Torrent resumed.' : 'Torrent paused.');
   } catch (error) {
     if (!context.mounted) return;
-    _showMessage(context, _actionError(error));
+    _showMessage(context, _actionError(error), kind: AppToastKind.error);
   }
 }
 
@@ -42,7 +45,11 @@ Future<void> updateTorrentFileSelection(
 ) async {
   final priorities = buildFilePriorities(files, selectedIndexes);
   if (priorities == null) {
-    _showMessage(context, 'Choose at least one file to download.');
+    _showMessage(
+      context,
+      'Choose at least one file to download.',
+      kind: AppToastKind.error,
+    );
     return;
   }
   final storedSelection = selectsAllFiles(files, selectedIndexes)
@@ -58,7 +65,9 @@ Future<void> updateTorrentFileSelection(
     );
     if (wasPaused) await controller.pauseTorrent(torrent.id);
   } catch (error) {
-    if (context.mounted) _showMessage(context, _actionError(error));
+    if (context.mounted) {
+      _showMessage(context, _actionError(error), kind: AppToastKind.error);
+    }
   }
 }
 
@@ -75,7 +84,7 @@ Future<void> recheckTorrent(
     _showMessage(context, 'Recheck requested.');
   } catch (error) {
     if (!context.mounted) return;
-    _showMessage(context, _actionError(error));
+    _showMessage(context, _actionError(error), kind: AppToastKind.error);
   }
 }
 
@@ -117,7 +126,9 @@ Future<bool> removeTorrentWithConfirmation(
     }
     return true;
   } catch (error) {
-    if (context.mounted) _showMessage(context, _actionError(error));
+    if (context.mounted) {
+      _showMessage(context, _actionError(error), kind: AppToastKind.error);
+    }
     return false;
   }
 }
@@ -221,9 +232,10 @@ String _actionError(Object error) {
       : 'That action could not be completed.';
 }
 
-void _showMessage(BuildContext context, String message) {
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  messenger
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+void _showMessage(
+  BuildContext context,
+  String message, {
+  AppToastKind kind = AppToastKind.info,
+}) {
+  showAppToast(context, message, kind: kind);
 }

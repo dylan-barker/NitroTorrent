@@ -203,8 +203,13 @@ Future<ProviderContainer> pumpNitroTorrentApp(
   final filePicker = torrentFilePicker ?? FakeTorrentFilePicker();
   final store = sessionStore ?? FakeTorrentSessionStore();
 
+  final devicePixelRatio = tester.view.devicePixelRatio;
+  tester.view.physicalSize = surfaceSize * devicePixelRatio;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.binding.setSurfaceSize(null);
+  });
   await tester.binding.setSurfaceSize(surfaceSize);
-  addTearDown(() => tester.binding.setSurfaceSize(null));
 
   await tester.pumpWidget(
     ProviderScope(

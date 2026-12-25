@@ -14,6 +14,7 @@ import '../application/downloads_filter.dart';
 import '../application/downloads_view_state.dart';
 import 'torrent_actions.dart';
 import 'widgets/add_torrent_sheet.dart';
+import 'widgets/downloads_summary.dart';
 import 'widgets/torrent_list_item.dart';
 
 /// Downloads destination: starts the engine session, lists live torrents and
@@ -35,11 +36,22 @@ class DownloadsScreen extends ConsumerWidget {
     final view = ref.watch(downloadsViewProvider);
     final query = ref.watch(downloadsQueryProvider);
     final hasTorrents = view.totalCount > 0;
+    final isCompact = MediaQuery.sizeOf(context).width < AppBreakpoints.compact;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('NitroTorrent'),
+        title: Text(isCompact ? 'NitroTorrent' : 'Downloads'),
         actions: <Widget>[
+          if (hasTorrents && !isCompact)
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.xs),
+              child: FilledButton.icon(
+                key: const Key('downloads-add'),
+                onPressed: () => _openAddTorrent(context, ref),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Add torrent'),
+              ),
+            ),
           if (hasTorrents)
             PopupMenuButton<TorrentSort>(
               key: const Key('downloads-sort'),
@@ -80,7 +92,7 @@ class DownloadsScreen extends ConsumerWidget {
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
-                  maxWidth: AppSpacing.contentMaxWidth,
+                  maxWidth: AppSpacing.wideContentMaxWidth,
                 ),
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
@@ -91,7 +103,7 @@ class DownloadsScreen extends ConsumerWidget {
           },
         ),
       ),
-      floatingActionButton: hasTorrents
+      floatingActionButton: hasTorrents && isCompact
           ? FloatingActionButton.extended(
               key: const Key('downloads-add'),
               onPressed: () => _openAddTorrent(context, ref),
@@ -134,6 +146,9 @@ class DownloadsScreen extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        const SizedBox(height: AppSpacing.lg),
+        const DownloadsSummary(),
+        const SizedBox(height: AppSpacing.xs),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
           child: Wrap(

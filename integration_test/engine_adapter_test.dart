@@ -2,8 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:melon_libtorrent/melon_libtorrent.dart';
-import 'package:nitro_torrent/data/torrent_engine/melon_torrent_engine.dart';
+import 'package:nitro_torrent/data/torrent_engine/libtorrent_dart_engine.dart';
 import 'package:nitro_torrent/data/torrent_engine/torrent_engine.dart';
 
 void main() {
@@ -21,7 +20,7 @@ void main() {
       if (directory.existsSync()) directory.deleteSync(recursive: true);
     });
 
-    final engine = MelonTorrentEngine();
+    final engine = LibtorrentDartEngine();
     final session = await engine.initialize(
       TorrentEngineConfig(downloadDirectory: directory.path),
     );
@@ -39,6 +38,6 @@ void main() {
     await engine.shutdown();
     expect(engine.isInitialized, isFalse);
     expect(engine.currentTorrents, isEmpty);
-    expect(MelonLibtorrent.isInitialized, isFalse);
+    expect(engine.isInitialized, isFalse);
   });
 }

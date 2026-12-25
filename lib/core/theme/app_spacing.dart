@@ -11,6 +11,12 @@ abstract final class AppSpacing {
 
   /// Maximum width for readable single-column content.
   static const double contentMaxWidth = 720;
+
+  /// Wider column for the live transfer dashboard.
+  static const double wideContentMaxWidth = 1040;
+
+  /// Detail pages can breathe a little wider than settings forms.
+  static const double detailMaxWidth = 880;
 }
 
 /// Shared corner radii for cards, controls, and overlays.

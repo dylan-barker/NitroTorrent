@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/app_toast.dart';
 import '../../../data/torrent_engine/engine_probe.dart'
     show torrentEngineProvider;
 import '../../../data/torrent_engine/torrent_engine.dart';
@@ -22,7 +23,7 @@ Future<bool> addTorrentFileWithFilePicker(
   final path = filePath.trim();
   final validation = torrentFileValidationError(path);
   if (validation != null) {
-    _showMessage(context, validation);
+    _showMessage(context, validation, kind: AppToastKind.error);
     return false;
   }
 
@@ -40,7 +41,11 @@ Future<bool> addTorrentFileWithFilePicker(
     if (files.isEmpty) {
       await _cancelPending(controller, id);
       if (context.mounted) {
-        _showMessage(context, 'The torrent has no files to download.');
+        _showMessage(
+          context,
+          'The torrent has no files to download.',
+          kind: AppToastKind.error,
+        );
       }
       return false;
     }
@@ -50,7 +55,11 @@ Future<bool> addTorrentFileWithFilePicker(
       if (priorities == null) {
         await _cancelPending(controller, id);
         if (context.mounted) {
-          _showMessage(context, 'The torrent has no files to download.');
+          _showMessage(
+            context,
+            'The torrent has no files to download.',
+            kind: AppToastKind.error,
+          );
         }
         return false;
       }
@@ -60,7 +69,9 @@ Future<bool> addTorrentFileWithFilePicker(
         priorities: priorities,
         selectedFiles: null,
       );
-      if (context.mounted) _showMessage(context, 'Torrent added.');
+      if (context.mounted) {
+        _showMessage(context, 'Torrent added.', kind: AppToastKind.success);
+      }
       return true;
     }
 
@@ -80,7 +91,11 @@ Future<bool> addTorrentFileWithFilePicker(
     if (priorities == null) {
       await _cancelPending(controller, id);
       if (context.mounted) {
-        _showMessage(context, 'Choose at least one file to download.');
+        _showMessage(
+          context,
+          'Choose at least one file to download.',
+          kind: AppToastKind.error,
+        );
       }
       return false;
     }
@@ -91,11 +106,15 @@ Future<bool> addTorrentFileWithFilePicker(
       priorities: priorities,
       selectedFiles: storedSelection,
     );
-    if (context.mounted) _showMessage(context, 'Torrent added.');
+    if (context.mounted) {
+      _showMessage(context, 'Torrent added.', kind: AppToastKind.success);
+    }
     return true;
   } catch (error) {
     if (id != null) await _cancelPending(controller, id);
-    if (context.mounted) _showMessage(context, _errorMessage(error));
+    if (context.mounted) {
+      _showMessage(context, _errorMessage(error), kind: AppToastKind.error);
+    }
     return false;
   }
 }
@@ -113,7 +132,7 @@ Future<bool> addMagnetWithFilePicker(
   final link = magnetUri.trim();
   final validation = magnetLinkValidationError(link);
   if (validation != null) {
-    _showMessage(context, validation);
+    _showMessage(context, validation, kind: AppToastKind.error);
     return false;
   }
 
@@ -122,7 +141,9 @@ Future<bool> addMagnetWithFilePicker(
   try {
     id = await controller.addMagnetPending(link);
   } catch (error) {
-    if (context.mounted) _showMessage(context, _errorMessage(error));
+    if (context.mounted) {
+      _showMessage(context, _errorMessage(error), kind: AppToastKind.error);
+    }
     return false;
   }
   if (!context.mounted) {
@@ -162,11 +183,15 @@ Future<bool> addMagnetWithFilePicker(
         selectedFiles: storedSelection,
       );
     }
-    if (context.mounted) _showMessage(context, 'Torrent added.');
+    if (context.mounted) {
+      _showMessage(context, 'Torrent added.', kind: AppToastKind.success);
+    }
     return true;
   } catch (error) {
     await _cancelPending(controller, id);
-    if (context.mounted) _showMessage(context, _errorMessage(error));
+    if (context.mounted) {
+      _showMessage(context, _errorMessage(error), kind: AppToastKind.error);
+    }
     return false;
   }
 }
@@ -199,9 +224,10 @@ String _errorMessage(Object error) {
       : 'The torrent could not be added. Try again.';
 }
 
-void _showMessage(BuildContext context, String message) {
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  messenger
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+void _showMessage(
+  BuildContext context,
+  String message, {
+  AppToastKind kind = AppToastKind.info,
+}) {
+  showAppToast(context, message, kind: kind);
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:melon_libtorrent/melon_libtorrent.dart';
 import 'package:nitro_torrent/data/persistence/preferences_store.dart';
 import 'package:nitro_torrent/data/torrent_engine/engine_probe.dart';
 import 'package:nitro_torrent/data/torrent_engine/torrent_engine.dart';
@@ -170,7 +169,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(prefs.getString(PreferenceKeys.themeMode), 'dark');
 
-      // The real engine probe initializes through melon_libtorrent and the
+      // The real engine probe initializes through libtorrent_dart and the
       // Settings diagnostics show the result.
       await tester.scrollUntilVisible(
         find.text('Engine'),
@@ -179,7 +178,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await _pumpUntilFound(tester, find.text('Engine initialized'));
-      expect(find.textContaining('libtorrent 2.1'), findsOneWidget);
+      expect(find.textContaining('libtorrent 2.'), findsOneWidget);
 
       // The app adapter owns the real session and exposes mapped state.
       final container = ProviderScope.containerOf(
@@ -225,7 +224,7 @@ void main() {
         await prefs.remove(key);
       }
       await engine.shutdown();
-      expect(MelonLibtorrent.isInitialized, isFalse);
+      expect(engine.isInitialized, isFalse);
     },
   );
 }

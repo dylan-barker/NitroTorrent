@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../persistence/preferences_store.dart';
-import 'melon_torrent_engine.dart';
+import 'libtorrent_dart_engine.dart';
 import 'torrent_engine.dart';
 
 export 'torrent_engine.dart' show describePlatform, isEnginePlatformSupported;
@@ -65,8 +65,8 @@ abstract interface class EngineProbe {
 
 /// Initializes the app's [TorrentEngine] adapter and reports the capabilities
 /// verified against the installed engine package.
-class MelonEngineProbe implements EngineProbe {
-  const MelonEngineProbe({
+class TorrentEngineProbe implements EngineProbe {
+  const TorrentEngineProbe({
     required this.engine,
     required this.downloadDirectory,
     this.downloadLimitBps = 0,
@@ -88,20 +88,23 @@ class MelonEngineProbe implements EngineProbe {
     EngineFeature(label: 'Selective file downloads', supported: true),
     EngineFeature(label: 'Per-file verified progress', supported: true),
     EngineFeature(label: 'Global download and upload limits', supported: true),
-    EngineFeature(label: 'Fast resume and metadata snapshots', supported: true),
+    EngineFeature(
+      label: 'Resume data and live status snapshots',
+      supported: true,
+    ),
     EngineFeature(
       label: 'Shutdown that keeps downloaded files',
       supported: true,
     ),
     EngineFeature(
-      label: 'Local HTTP streaming server',
+      label: 'Piece reads for streaming',
       supported: true,
-      note: 'Built in; playback is outside the MVP scope.',
+      note: 'Native piece read primitives; no built-in HTTP server.',
     ),
     EngineFeature(
       label: 'Tracker and peer lists',
-      supported: false,
-      note: 'Only counts are exposed (trackers, peers and seeds).',
+      supported: true,
+      note: 'Available to the engine; the details screen shows counts.',
     ),
     EngineFeature(
       label: 'Automatic queueing and per-torrent limits',
@@ -172,7 +175,7 @@ class MelonEngineProbe implements EngineProbe {
 
 /// The adapter owns the single native session for the app.
 final torrentEngineProvider = Provider<TorrentEngine>((ref) {
-  final engine = MelonTorrentEngine();
+  final engine = LibtorrentDartEngine();
   ref.onDispose(() {
     unawaited(engine.shutdown());
   });
@@ -182,7 +185,7 @@ final torrentEngineProvider = Provider<TorrentEngine>((ref) {
 final engineProbeProvider = Provider<EngineProbe>((ref) {
   final engine = ref.watch(torrentEngineProvider);
   final store = ref.read(preferencesStoreProvider);
-  return MelonEngineProbe(
+  return TorrentEngineProbe(
     engine: engine,
     downloadDirectory:
         store.readDownloadDirectory() ?? Directory.systemTemp.path,

@@ -1,17 +1,98 @@
 import 'dart:async';
 
-import 'package:melon_libtorrent/melon_libtorrent.dart';
+import 'package:flutter/foundation.dart';
+import 'package:libtorrent_dart/libtorrent_dart.dart' hide TorrentStatus;
+import 'package:path/path.dart' as p;
 
 import 'torrent_engine.dart';
 import 'torrent_identity.dart';
 import 'torrent_input.dart';
 
+/// Native libtorrent lifecycle states exposed by the backend seam.
+enum EngineTorrentState {
+  checkingFiles,
+  checkingResume,
+  allocating,
+  downloadingMetadata,
+  downloading,
+  finished,
+  seeding,
+  error,
+  unknown,
+}
+
+/// Backend snapshot of one torrent, before mapping to app-level models.
+class EngineTorrentInfo {
+  const EngineTorrentInfo({
+    required this.id,
+    required this.name,
+    required this.savePath,
+    required this.errorMsg,
+    required this.state,
+    required this.progress,
+    required this.downloadRate,
+    required this.uploadRate,
+    required this.totalDone,
+    required this.totalWanted,
+    required this.totalUploaded,
+    required this.numPeers,
+    required this.numSeeds,
+    required this.knownPeers,
+    required this.trackerCount,
+    required this.workingTrackers,
+    required this.failedTrackers,
+    required this.dhtNodes,
+    required this.isPaused,
+    required this.isFinished,
+    required this.hasMetadata,
+  });
+
+  final int id;
+  final String name;
+  final String savePath;
+  final String errorMsg;
+  final EngineTorrentState state;
+  final double progress;
+  final int downloadRate;
+  final int uploadRate;
+  final int totalDone;
+  final int totalWanted;
+  final int totalUploaded;
+  final int numPeers;
+  final int numSeeds;
+  final int knownPeers;
+  final int trackerCount;
+  final int workingTrackers;
+  final int failedTrackers;
+  final int dhtNodes;
+  final bool isPaused;
+  final bool isFinished;
+  final bool hasMetadata;
+}
+
+/// Backend file metadata, before mapping to app-level [TorrentFile] values.
+class EngineFileInfo {
+  const EngineFileInfo({
+    required this.index,
+    required this.name,
+    required this.path,
+    required this.size,
+    required this.downloadedBytes,
+  });
+
+  final int index;
+  final String name;
+  final String path;
+  final int size;
+  final int downloadedBytes;
+}
+
 /// Seam over the concrete libtorrent package so the adapter can be tested
 /// without loading native code.
-abstract interface class MelonEngineBackend {
-  Stream<Map<int, TorrentInfo>> get torrentUpdates;
+abstract interface class LibtorrentDartBackend {
+  Stream<Map<int, EngineTorrentInfo>> get torrentUpdates;
 
-  Map<int, TorrentInfo> get torrents;
+  Map<int, EngineTorrentInfo> get torrents;
 
   String get libraryVersion;
 
@@ -48,30 +129,30 @@ abstract interface class MelonEngineBackend {
 
   void removeTorrent(int id, {required bool deleteFiles});
 
-  List<FileInfo> getFiles(int id);
+  List<EngineFileInfo> getFiles(int id);
 
   void setFilePriorities(int torrentId, List<int> priorities);
 
   Future<void> dispose();
 }
 
-typedef MelonEngineBackendFactory = MelonEngineBackend Function();
+typedef LibtorrentDartBackendFactory = LibtorrentDartBackend Function();
 
-/// Torrent engine adapter backed by `melon_libtorrent`.
+/// Torrent engine adapter backed by `libtorrent_dart`.
 ///
 /// Owns one session: initialization is shared, updates are mapped into
 /// [TorrentSnapshot] values, and shutdown cancels the subscription and
 /// destroys the session without deleting downloaded files.
-class MelonTorrentEngine implements TorrentEngine {
-  MelonTorrentEngine({MelonEngineBackendFactory? backendFactory})
+class LibtorrentDartEngine implements TorrentEngine {
+  LibtorrentDartEngine({LibtorrentDartBackendFactory? backendFactory})
     : _backendFactory = backendFactory ?? _createBackend;
 
-  final MelonEngineBackendFactory _backendFactory;
+  final LibtorrentDartBackendFactory _backendFactory;
 
-  MelonEngineBackend? _backend;
+  LibtorrentDartBackend? _backend;
   // Cancelled in shutdown(), including when initialization fails.
   // ignore: cancel_subscriptions
-  StreamSubscription<Map<int, TorrentInfo>>? _subscription;
+  StreamSubscription<Map<int, EngineTorrentInfo>>? _subscription;
   StreamController<Map<int, TorrentSnapshot>>? _updates;
   Future<TorrentSessionInfo>? _initializing;
   Future<void>? _shuttingDown;
@@ -82,7 +163,7 @@ class MelonTorrentEngine implements TorrentEngine {
   final Map<int, String> _savePathsByTorrentId = <int, String>{};
   bool _initialized = false;
 
-  static MelonEngineBackend _createBackend() => _MelonLibtorrentBackend();
+  static LibtorrentDartBackend _createBackend() => _LibtorrentDartBackend();
 
   static StreamController<Map<int, TorrentSnapshot>> _createUpdates() {
     return StreamController<Map<int, TorrentSnapshot>>.broadcast();
@@ -254,7 +335,7 @@ class MelonTorrentEngine implements TorrentEngine {
     final backend = _requireBackend();
     try {
       final files = backend.getFiles(id);
-      return List<TorrentFile>.unmodifiable(files.map(mapMelonFileInfo));
+      return List<TorrentFile>.unmodifiable(files.map(mapEngineFileInfo));
     } catch (error) {
       if (error is TorrentEngineException) rethrow;
       throw TorrentEngineException(
@@ -288,7 +369,7 @@ class MelonTorrentEngine implements TorrentEngine {
 
   Future<void> _control({
     required String failureMessage,
-    required void Function(MelonEngineBackend backend) action,
+    required void Function(LibtorrentDartBackend backend) action,
     TorrentEngineErrorKind kind = TorrentEngineErrorKind.controlFailed,
   }) async {
     final backend = _requireBackend();
@@ -300,7 +381,7 @@ class MelonTorrentEngine implements TorrentEngine {
     }
   }
 
-  MelonEngineBackend _requireBackend() {
+  LibtorrentDartBackend _requireBackend() {
     final backend = _backend;
     if (!_initialized || backend == null || _session == null) {
       throw const TorrentEngineException(
@@ -324,7 +405,7 @@ class MelonTorrentEngine implements TorrentEngine {
     required List<String> identityKeys,
     required String? savePath,
     required String failureMessage,
-    required int Function(MelonEngineBackend backend, String savePath) add,
+    required int Function(LibtorrentDartBackend backend, String savePath) add,
   }) async {
     final backend = _backend;
     final session = _session;
@@ -479,7 +560,7 @@ class MelonTorrentEngine implements TorrentEngine {
     }
   }
 
-  void _handleUpdate(Map<int, TorrentInfo> updates) {
+  void _handleUpdate(Map<int, EngineTorrentInfo> updates) {
     if (!_initialized) return;
     final mapped = _mapTorrents(updates);
     _torrents = mapped;
@@ -575,10 +656,10 @@ class MelonTorrentEngine implements TorrentEngine {
     }
   }
 
-  Map<int, TorrentSnapshot> _mapTorrents(Map<int, TorrentInfo> torrents) {
+  Map<int, TorrentSnapshot> _mapTorrents(Map<int, EngineTorrentInfo> torrents) {
     return Map<int, TorrentSnapshot>.unmodifiable(<int, TorrentSnapshot>{
       for (final entry in torrents.entries)
-        entry.key: mapMelonTorrentInfo(
+        entry.key: mapEngineTorrentInfo(
           entry.value,
           fallbackSavePath: _savePathsByTorrentId[entry.key],
         ),
@@ -587,8 +668,8 @@ class MelonTorrentEngine implements TorrentEngine {
 }
 
 /// Maps one native torrent snapshot into the app-owned model.
-TorrentSnapshot mapMelonTorrentInfo(
-  TorrentInfo info, {
+TorrentSnapshot mapEngineTorrentInfo(
+  EngineTorrentInfo info, {
   String? fallbackSavePath,
 }) {
   final error = info.errorMsg.trim();
@@ -599,7 +680,7 @@ TorrentSnapshot mapMelonTorrentInfo(
     savePath: nativeSavePath.isEmpty
         ? (fallbackSavePath?.trim() ?? '')
         : info.savePath,
-    status: mapMelonTorrentStatus(info),
+    status: mapEngineTorrentStatus(info),
     progress: info.progress.clamp(0.0, 1.0).toDouble(),
     downloadedBytes: info.totalDone,
     totalBytes: info.totalWanted,
@@ -621,7 +702,7 @@ TorrentSnapshot mapMelonTorrentInfo(
 }
 
 /// Maps one native file entry into the app-owned model.
-TorrentFile mapMelonFileInfo(FileInfo info) {
+TorrentFile mapEngineFileInfo(EngineFileInfo info) {
   return TorrentFile(
     index: info.index,
     name: info.name,
@@ -632,42 +713,76 @@ TorrentFile mapMelonFileInfo(FileInfo info) {
 }
 
 /// Maps the native state and flags into one app-level [TorrentStatus].
-TorrentStatus mapMelonTorrentStatus(TorrentInfo info) {
-  if (info.state == TorrentState.error || info.errorMsg.trim().isNotEmpty) {
+///
+/// NitroTorrent never seeds: a finished torrent is `completed` even while
+/// libtorrent reports it as seeding, and even after the app pauses it at
+/// 100% (the pause must not read as a user `paused` state).
+TorrentStatus mapEngineTorrentStatus(EngineTorrentInfo info) {
+  if (info.state == EngineTorrentState.error ||
+      info.errorMsg.trim().isNotEmpty) {
     return TorrentStatus.error;
   }
+  if (info.isFinished) return TorrentStatus.completed;
   if (info.isPaused) return TorrentStatus.paused;
 
   return switch (info.state) {
-    TorrentState.checkingFiles ||
-    TorrentState.checkingResume ||
-    TorrentState.allocating => TorrentStatus.checking,
-    TorrentState.downloadingMetadata => TorrentStatus.fetchingMetadata,
-    TorrentState.downloading => TorrentStatus.downloading,
-    TorrentState.finished => TorrentStatus.completed,
-    TorrentState.seeding => TorrentStatus.seeding,
-    TorrentState.error => TorrentStatus.error,
-    TorrentState.unknown => TorrentStatus.unknown,
+    EngineTorrentState.checkingFiles ||
+    EngineTorrentState.checkingResume ||
+    EngineTorrentState.allocating => TorrentStatus.checking,
+    EngineTorrentState.downloadingMetadata => TorrentStatus.fetchingMetadata,
+    EngineTorrentState.downloading => TorrentStatus.downloading,
+    EngineTorrentState.finished => TorrentStatus.completed,
+    EngineTorrentState.seeding => TorrentStatus.completed,
+    EngineTorrentState.error => TorrentStatus.error,
+    EngineTorrentState.unknown => TorrentStatus.unknown,
   };
 }
 
-class _MelonLibtorrentBackend implements MelonEngineBackend {
+class _LibtorrentDartBackend implements LibtorrentDartBackend {
+  final StreamController<Map<int, EngineTorrentInfo>> _updates =
+      StreamController<Map<int, EngineTorrentInfo>>.broadcast();
+  final Map<int, TorrentHandle> _handles = <int, TorrentHandle>{};
+  final Map<int, String> _namesByTorrentId = <int, String>{};
+  final Map<int, String> _savePathsByTorrentId = <int, String>{};
+  final Map<int, bool> _hasMetadata = <int, bool>{};
+  final Map<int, int> _trackerCounts = <int, int>{};
+
+  Session? _session;
+  Timer? _timer;
+  String? _defaultSavePath;
+  String _libraryVersion = 'unknown';
+  Map<int, EngineTorrentInfo> _torrents = const <int, EngineTorrentInfo>{};
+
+  @override
+  Stream<Map<int, EngineTorrentInfo>> get torrentUpdates => _updates.stream;
+
+  @override
+  Map<int, EngineTorrentInfo> get torrents => _torrents;
+
+  @override
+  String get libraryVersion => _libraryVersion;
+
   @override
   Future<void> initialize({
     required String defaultSavePath,
     required Duration pollInterval,
     required int downloadLimitBps,
     required int uploadLimitBps,
-  }) {
-    if (MelonLibtorrent.isInitialized) return Future<void>.value();
-    return MelonLibtorrent.init(
-      defaultSavePath: defaultSavePath,
-      pollInterval: pollInterval,
-      downloadLimit: downloadLimitBps,
-      uploadLimit: uploadLimitBps,
-      userAgent: 'NitroTorrent/1.0.0',
-      fetchTrackers: false,
-    );
+  }) async {
+    if (_session != null) return;
+    _libraryVersion = getLibtorrentVersion();
+    _defaultSavePath = defaultSavePath;
+    final session = createSession();
+    _session = session;
+    try {
+      session.setDownloadRateLimit(downloadLimitBps);
+      session.setUploadRateLimit(uploadLimitBps);
+    } catch (error) {
+      _session = null;
+      session.close();
+      rethrow;
+    }
+    _timer = Timer.periodic(pollInterval, (_) => _poll());
   }
 
   @override
@@ -677,13 +792,26 @@ class _MelonLibtorrentBackend implements MelonEngineBackend {
     bool startPaused = false,
     bool stopWhenReady = false,
   }) {
-    return MelonLibtorrent.instance.addMagnet(
-      magnetUri,
-      savePath,
-      false,
-      startPaused,
-      stopWhenReady,
+    final session = _requireSession();
+    final target = _targetSavePath(savePath);
+    var name = '';
+    try {
+      name = parseMagnetUri(magnetUri).name.trim();
+    } catch (_) {
+      // Metadata will supply the name once it arrives.
+    }
+    final handle = session.addTorrentFromTags(<LibtorrentTagItem>[
+      LibtorrentTagItem.stringValue(LibtorrentTag.torMagnetLink, magnetUri),
+      LibtorrentTagItem.stringValue(LibtorrentTag.torSavePath, target),
+      LibtorrentTagItem.intValue(LibtorrentTag.torPaused, 1),
+    ]);
+    _registerHandle(handle, name: name, savePath: target);
+    _configureAddedTorrent(
+      handle,
+      startPaused: startPaused,
+      stopWhenReady: stopWhenReady,
     );
+    return handle.id;
   }
 
   @override
@@ -693,61 +821,287 @@ class _MelonLibtorrentBackend implements MelonEngineBackend {
     bool startPaused = false,
     bool stopWhenReady = false,
   }) {
-    return MelonLibtorrent.instance.addTorrentFile(
-      filePath,
-      savePath,
-      false,
-      startPaused,
-      stopWhenReady,
+    final session = _requireSession();
+    final target = _targetSavePath(savePath);
+    var name = '';
+    try {
+      name = loadTorrentFile(filePath).name.trim();
+    } catch (_) {
+      // The add call reports malformed torrent files.
+    }
+    final handle = session.addTorrentFromTags(<LibtorrentTagItem>[
+      LibtorrentTagItem.stringValue(LibtorrentTag.torFilename, filePath),
+      LibtorrentTagItem.stringValue(LibtorrentTag.torSavePath, target),
+      LibtorrentTagItem.intValue(LibtorrentTag.torPaused, 1),
+    ]);
+    _registerHandle(handle, name: name, savePath: target);
+    _configureAddedTorrent(
+      handle,
+      startPaused: startPaused,
+      stopWhenReady: stopWhenReady,
     );
+    return handle.id;
+  }
+
+  void _registerHandle(
+    TorrentHandle handle, {
+    required String name,
+    required String savePath,
+  }) {
+    _handles[handle.id] = handle;
+    _namesByTorrentId[handle.id] = name;
+    _savePathsByTorrentId[handle.id] = savePath;
+    _refreshTrackers(handle.id, handle);
+  }
+
+  void _configureAddedTorrent(
+    TorrentHandle handle, {
+    required bool startPaused,
+    required bool stopWhenReady,
+  }) {
+    handle.unsetFlags(LibtorrentTorrentFlags.autoManaged);
+    if (stopWhenReady) {
+      handle.setFlags(LibtorrentTorrentFlags.stopWhenReady);
+    }
+    if (!startPaused) {
+      handle.unsetFlags(LibtorrentTorrentFlags.paused);
+      handle.resume();
+    }
   }
 
   @override
   void setDownloadLimit(int bytesPerSecond) {
-    MelonLibtorrent.instance.setDownloadLimit(bytesPerSecond);
+    _requireSession().setDownloadRateLimit(bytesPerSecond);
   }
 
   @override
   void setUploadLimit(int bytesPerSecond) {
-    MelonLibtorrent.instance.setUploadLimit(bytesPerSecond);
+    _requireSession().setUploadRateLimit(bytesPerSecond);
   }
 
   @override
-  void pauseTorrent(int id) => MelonLibtorrent.instance.pauseTorrent(id);
+  void pauseTorrent(int id) => _requireHandle(id).pause();
 
   @override
-  void resumeTorrent(int id) => MelonLibtorrent.instance.resumeTorrent(id);
+  void resumeTorrent(int id) => _requireHandle(id).resume();
 
   @override
-  void recheckTorrent(int id) => MelonLibtorrent.instance.recheckTorrent(id);
+  void recheckTorrent(int id) => _requireHandle(id).forceRecheck();
 
   @override
   void removeTorrent(int id, {required bool deleteFiles}) {
-    MelonLibtorrent.instance.removeTorrent(id, deleteFiles: deleteFiles);
+    final handle = _handles[id];
+    final session = _session;
+    if (handle == null || session == null) return;
+    // The .parts file is libtorrent's internal scratch data. Always remove it
+    // with the torrent, even when the user keeps the downloaded files.
+    session.removeTorrent(
+      handle,
+      deleteFiles: deleteFiles,
+      deletePartfile: true,
+    );
+    _handles.remove(id);
+    _namesByTorrentId.remove(id);
+    _savePathsByTorrentId.remove(id);
+    _hasMetadata.remove(id);
+    _trackerCounts.remove(id);
   }
 
   @override
-  List<FileInfo> getFiles(int id) => MelonLibtorrent.instance.getFiles(id);
+  List<EngineFileInfo> getFiles(int id) {
+    final handle = _requireHandle(id);
+    try {
+      final entries = handle.getFiles();
+      final progress = handle.getFileProgress();
+      return List<EngineFileInfo>.generate(entries.length, (index) {
+        final entry = entries[index];
+        final downloaded = entry.index >= 0 && entry.index < progress.length
+            ? progress[entry.index]
+            : 0;
+        return EngineFileInfo(
+          index: entry.index,
+          name: p.basename(entry.path),
+          path: entry.path,
+          size: entry.size,
+          downloadedBytes: downloaded,
+        );
+      });
+    } on LibtorrentException catch (error) {
+      if ((_hasMetadata[id] != true) &&
+          error.message.toLowerCase().contains('metadata unavailable')) {
+        return const <EngineFileInfo>[];
+      }
+      rethrow;
+    }
+  }
 
   @override
   void setFilePriorities(int torrentId, List<int> priorities) {
-    MelonLibtorrent.instance.setFilePriorities(torrentId, priorities);
+    final handle = _requireHandle(torrentId);
+    handle.prioritizeFiles(priorities);
+    handle.unsetFlags(LibtorrentTorrentFlags.stopWhenReady);
+    handle.unsetFlags(LibtorrentTorrentFlags.paused);
+    handle.resume();
   }
-
-  @override
-  Stream<Map<int, TorrentInfo>> get torrentUpdates =>
-      MelonLibtorrent.instance.torrentUpdates;
-
-  @override
-  Map<int, TorrentInfo> get torrents => MelonLibtorrent.instance.torrents;
-
-  @override
-  String get libraryVersion => MelonLibtorrent.instance.libraryVersion;
 
   @override
   Future<void> dispose() async {
-    if (MelonLibtorrent.isInitialized) {
-      await MelonLibtorrent.instance.dispose();
+    final timer = _timer;
+    _timer = null;
+    timer?.cancel();
+    final session = _session;
+    _session = null;
+    _handles.clear();
+    _namesByTorrentId.clear();
+    _savePathsByTorrentId.clear();
+    _hasMetadata.clear();
+    _trackerCounts.clear();
+    _torrents = const <int, EngineTorrentInfo>{};
+    try {
+      session?.close();
+    } finally {
+      if (!_updates.isClosed) await _updates.close();
     }
   }
+
+  void _poll() {
+    final session = _session;
+    if (session == null) return;
+    try {
+      final dhtNodes = session.getStatus().dhtNodes;
+      final next = <int, EngineTorrentInfo>{};
+      for (final entry in _handles.entries.toList()) {
+        try {
+          next[entry.key] = _buildInfo(entry.key, entry.value, dhtNodes);
+        } catch (error) {
+          debugPrint(
+            '[NitroTorrent] Could not read torrent ${entry.key}: $error',
+          );
+        }
+      }
+      _torrents = Map<int, EngineTorrentInfo>.unmodifiable(next);
+      if (!_updates.isClosed) _updates.add(_torrents);
+    } catch (error, stackTrace) {
+      if (!_updates.isClosed) _updates.addError(error, stackTrace);
+    }
+  }
+
+  EngineTorrentInfo _buildInfo(int id, TorrentHandle handle, int dhtNodes) {
+    final status = handle.getStatus();
+    final hasMetadata = _ensureMetadata(id, handle);
+    final state = _mapTorrentState(status.state);
+    final isFinished =
+        state == EngineTorrentState.finished ||
+        state == EngineTorrentState.seeding ||
+        (status.totalWanted > 0 && status.progress >= 1.0);
+    return EngineTorrentInfo(
+      id: id,
+      name: _namesByTorrentId[id] ?? '',
+      savePath: _savePathsByTorrentId[id] ?? '',
+      errorMsg: status.error,
+      state: state,
+      progress: status.progress.clamp(0.0, 1.0).toDouble(),
+      downloadRate: status.downloadRate.round(),
+      uploadRate: status.uploadRate.round(),
+      totalDone: status.totalDone,
+      totalWanted: status.totalWanted,
+      totalUploaded: status.totalPayloadUpload,
+      numPeers: status.numPeers,
+      numSeeds: status.numSeeds,
+      knownPeers: status.listPeers,
+      trackerCount: _trackerCounts[id] ?? 0,
+      workingTrackers: 0,
+      failedTrackers: 0,
+      dhtNodes: dhtNodes,
+      isPaused: status.paused,
+      isFinished: isFinished,
+      hasMetadata: hasMetadata,
+    );
+  }
+
+  bool _ensureMetadata(int id, TorrentHandle handle) {
+    if (_hasMetadata[id] == true) return true;
+    try {
+      final files = handle.getFiles();
+      if (files.isEmpty) return false;
+      _hasMetadata[id] = true;
+      _refreshName(id, handle, files);
+      _refreshTrackers(id, handle);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _refreshName(
+    int id,
+    TorrentHandle handle,
+    List<TorrentFileEntry> files,
+  ) {
+    var name = '';
+    try {
+      name = parseMagnetUri(handle.makeMagnetUri()).name.trim();
+    } catch (_) {
+      // Fall back to the file list below.
+    }
+    if (name.isEmpty && files.isNotEmpty) {
+      final path = files.first.path;
+      final parts = p.split(path);
+      name = files.length > 1 && parts.isNotEmpty
+          ? parts.first.trim()
+          : p.basename(path).trim();
+    }
+    if (name.isNotEmpty) _namesByTorrentId[id] = name;
+  }
+
+  void _refreshTrackers(int id, TorrentHandle handle) {
+    try {
+      _trackerCounts[id] = handle
+          .getTrackers()
+          .where((tracker) => tracker.trim().isNotEmpty)
+          .length;
+    } catch (_) {
+      // Tracker data becomes available with metadata.
+    }
+  }
+
+  Session _requireSession() {
+    final session = _session;
+    if (session == null) {
+      throw StateError('The libtorrent session is not initialized.');
+    }
+    return session;
+  }
+
+  TorrentHandle _requireHandle(int id) {
+    final handle = _handles[id];
+    if (handle == null) {
+      throw StateError('Torrent $id is not in the session.');
+    }
+    return handle;
+  }
+
+  String _targetSavePath(String? savePath) {
+    final target = (savePath ?? _defaultSavePath ?? '').trim();
+    if (target.isEmpty) {
+      throw StateError('A download folder is required.');
+    }
+    return target;
+  }
+}
+
+EngineTorrentState _mapTorrentState(int state) {
+  return switch (state) {
+    LibtorrentTorrentState.queuedForChecking ||
+    LibtorrentTorrentState.checkingFiles ||
+    LibtorrentTorrentState.allocating ||
+    LibtorrentTorrentState.checkingResumeData =>
+      EngineTorrentState.checkingFiles,
+    LibtorrentTorrentState.downloadingMetadata =>
+      EngineTorrentState.downloadingMetadata,
+    LibtorrentTorrentState.downloading => EngineTorrentState.downloading,
+    LibtorrentTorrentState.finished => EngineTorrentState.finished,
+    LibtorrentTorrentState.seeding => EngineTorrentState.seeding,
+    _ => EngineTorrentState.unknown,
+  };
 }

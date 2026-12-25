@@ -24,6 +24,10 @@ abstract final class AppColors {
   static const Color lightOnPrimary = Color(0xFFFFFFFF);
   static const Color lightPrimaryContainer = Color(0xFFDCE5FF);
   static const Color lightOnPrimaryContainer = Color(0xFF0B2A6B);
+  static const Color lightTertiary = Color(0xFF0E7C86);
+  static const Color lightOnTertiary = Color(0xFFFFFFFF);
+  static const Color lightTertiaryContainer = Color(0xFFB8ECF0);
+  static const Color lightOnTertiaryContainer = Color(0xFF00363B);
   static const Color lightSecondary = Color(0xFF4F5B72);
   static const Color lightOnSecondary = Color(0xFFFFFFFF);
   static const Color lightSecondaryContainer = Color(0xFFE2E8F4);
@@ -49,6 +53,10 @@ abstract final class AppColors {
   static const Color darkOnPrimary = Color(0xFF08245E);
   static const Color darkPrimaryContainer = Color(0xFF1D3A7A);
   static const Color darkOnPrimaryContainer = Color(0xFFDCE5FF);
+  static const Color darkTertiary = Color(0xFF5FD5E6);
+  static const Color darkOnTertiary = Color(0xFF00363B);
+  static const Color darkTertiaryContainer = Color(0xFF0A4B55);
+  static const Color darkOnTertiaryContainer = Color(0xFFB8ECF0);
   static const Color darkSecondary = Color(0xFFB4C0D6);
   static const Color darkOnSecondary = Color(0xFF1F2A3D);
   static const Color darkSecondaryContainer = Color(0xFF2A3447);

@@ -4,6 +4,7 @@ import '../../../../core/format/byte_format.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/nitro_progress_bar.dart';
 import '../../../../data/torrent_engine/torrent_engine.dart';
 import 'torrent_status_view.dart';
 
@@ -34,10 +35,13 @@ class TorrentListItem extends StatelessWidget {
   final VoidCallback? onRecheck;
   final VoidCallback? onRemove;
 
-  bool get _hasMenuActions =>
-      onPauseOrResume != null || onRecheck != null || onRemove != null;
+  /// Completed torrents never seed again, so they have no pause/resume.
+  bool get _canPauseOrResume => onPauseOrResume != null && !torrent.isComplete;
 
-  bool get _hasHeaderActions => _hasMenuActions || onPauseOrResume != null;
+  bool get _hasMenuActions =>
+      _canPauseOrResume || onRecheck != null || onRemove != null;
+
+  bool get _hasHeaderActions => _hasMenuActions || _canPauseOrResume;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +56,9 @@ class TorrentListItem extends StatelessWidget {
         torrent.status == TorrentStatus.fetchingMetadata;
     final progressColor = torrentProgressColor(context, torrent.status);
     final error = torrent.errorMessage?.trim();
-    final meta = _metaEntries();
+    final meta = _metaEntries(context);
+    final isDark = colors.brightness == Brightness.dark;
+    final actionStyle = _actionButtonStyle(context);
     final semanticLabel = _semanticLabel(
       title: title,
       statusLabel: visual.label,
@@ -67,10 +73,48 @@ class TorrentListItem extends StatelessWidget {
       margin: EdgeInsets.zero,
       elevation: 0,
       color: colors.surfaceContainerLow,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.cardBorder,
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.8)),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: <Widget>[
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: <Color>[
+                    colors.surfaceContainerLow,
+                    Color.alphaBlend(
+                      visual.color.withValues(alpha: isDark ? 0.055 : 0.035),
+                      colors.surfaceContainerLow,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 3,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[
+                    visual.color.withValues(alpha: 0.95),
+                    visual.color.withValues(alpha: 0.22),
+                  ],
+                ),
+              ),
+            ),
+          ),
           Semantics(
             container: true,
             button: onTap != null,
@@ -88,71 +132,61 @@ class TorrentListItem extends StatelessWidget {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
+                        TorrentStatusBadge(visual: visual),
+                        const SizedBox(width: AppSpacing.md),
                         Expanded(
-                          child: Text(
-                            title,
-                            style: textTheme.titleMedium,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                title,
+                                style: textTheme.titleMedium,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              TorrentStatusPill(visual: visual),
+                              if (error != null &&
+                                  error.isNotEmpty) ...<Widget>[
+                                const SizedBox(height: AppSpacing.xs),
+                                Text(
+                                  error,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: colors.error,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                         if (_hasHeaderActions)
                           SizedBox(
-                            width: onPauseOrResume != null ? 92 : 48,
-                            height: 48,
+                            width: _canPauseOrResume ? 84 : 40,
+                            height: 40,
                           ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Row(
-                      children: <Widget>[
-                        Icon(visual.icon, size: 16, color: visual.color),
-                        const SizedBox(width: AppSpacing.xs),
-                        Expanded(
-                          child: Text(
-                            visual.label,
-                            style: textTheme.labelMedium?.copyWith(
-                              color: visual.color,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (error != null && error.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        error,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colors.error,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
                     const SizedBox(height: AppSpacing.md),
                     Row(
                       children: <Widget>[
                         Expanded(
-                          child: LinearProgressIndicator(
+                          child: NitroProgressBar(
                             value: indeterminate
                                 ? null
                                 : torrent.progress.clamp(0.0, 1.0),
-                            minHeight: 6,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                            backgroundColor: colors.surfaceContainerHighest,
                             color: progressColor,
+                            height: 7,
                           ),
                         ),
                         if (showPercent) ...<Widget>[
                           const SizedBox(width: AppSpacing.md),
                           Text(
                             '$percent%',
-                            style: textTheme.labelMedium?.copyWith(
+                            style: textTheme.labelLarge?.copyWith(
                               color: colors.onSurface,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                               fontFeatures: AppTypography.tabularFigures,
                             ),
                           ),
@@ -166,7 +200,11 @@ class TorrentListItem extends StatelessWidget {
                         runSpacing: AppSpacing.xs,
                         children: <Widget>[
                           for (final item in meta)
-                            _MetaValue(icon: item.icon, text: item.text),
+                            _MetaValue(
+                              icon: item.icon,
+                              text: item.text,
+                              color: item.color,
+                            ),
                         ],
                       ),
                     ],
@@ -177,51 +215,75 @@ class TorrentListItem extends StatelessWidget {
           ),
           if (_hasHeaderActions)
             Positioned(
-              top: 0,
-              right: 0,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  if (onPauseOrResume != null)
-                    IconButton(
-                      key: ValueKey<String>(
-                        'torrent-pause-resume-${torrent.id}',
+              top: 10,
+              right: 10,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHigh.withValues(
+                    alpha: isDark ? 0.55 : 0.7,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (_canPauseOrResume)
+                      IconButton(
+                        key: ValueKey<String>(
+                          'torrent-pause-resume-${torrent.id}',
+                        ),
+                        tooltip: isTorrentPaused(torrent) ? 'Resume' : 'Pause',
+                        style: actionStyle,
+                        padding: EdgeInsets.zero,
+                        onPressed: isPauseToggleBusy ? null : onPauseOrResume,
+                        icon: isPauseToggleBusy
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Icon(
+                                isTorrentPaused(torrent)
+                                    ? Icons.play_arrow_rounded
+                                    : Icons.pause_rounded,
+                                size: 20,
+                                color: colors.onSurfaceVariant,
+                              ),
                       ),
-                      tooltip: isTorrentPaused(torrent) ? 'Resume' : 'Pause',
-                      padding: EdgeInsets.zero,
-                      onPressed: isPauseToggleBusy ? null : onPauseOrResume,
-                      icon: isPauseToggleBusy
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Icon(
-                              isTorrentPaused(torrent)
-                                  ? Icons.play_arrow_rounded
-                                  : Icons.pause_rounded,
-                              size: 20,
-                              color: colors.onSurfaceVariant,
-                            ),
-                    ),
-                  if (_hasMenuActions)
-                    PopupMenuButton<_TorrentMenuAction>(
-                      key: ValueKey<String>('torrent-menu-${torrent.id}'),
-                      tooltip: 'Torrent actions',
-                      padding: EdgeInsets.zero,
-                      icon: Icon(
-                        Icons.more_vert_rounded,
-                        size: 20,
-                        color: colors.onSurfaceVariant,
+                    if (_hasMenuActions)
+                      PopupMenuButton<_TorrentMenuAction>(
+                        key: ValueKey<String>('torrent-menu-${torrent.id}'),
+                        tooltip: 'Torrent actions',
+                        style: actionStyle,
+                        padding: EdgeInsets.zero,
+                        icon: Icon(
+                          Icons.more_vert_rounded,
+                          size: 20,
+                          color: colors.onSurfaceVariant,
+                        ),
+                        onSelected: _handleMenuAction,
+                        itemBuilder: _menuItems,
                       ),
-                      onSelected: _handleMenuAction,
-                      itemBuilder: _menuItems,
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
         ],
       ),
+    );
+  }
+
+  ButtonStyle _actionButtonStyle(BuildContext context) {
+    final colors = context.colorScheme;
+    return IconButton.styleFrom(
+      foregroundColor: colors.onSurfaceVariant,
+      minimumSize: const Size(40, 40),
+      maximumSize: const Size(40, 40),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
     );
   }
 
@@ -232,7 +294,10 @@ class TorrentListItem extends StatelessWidget {
     required int percent,
     required bool indeterminate,
     required String? error,
-    required List<({IconData icon, String text, String semantics})> meta,
+    required List<
+      ({IconData icon, String text, String semantics, Color? color})
+    >
+    meta,
   }) {
     final parts = <String>[title, statusLabel];
     if (showPercent) {
@@ -262,7 +327,7 @@ class TorrentListItem extends StatelessWidget {
     final colors = context.colorScheme;
     final paused = isTorrentPaused(torrent);
     return <PopupMenuEntry<_TorrentMenuAction>>[
-      if (onPauseOrResume != null)
+      if (_canPauseOrResume)
         PopupMenuItem<_TorrentMenuAction>(
           value: _TorrentMenuAction.pauseOrResume,
           child: _menuRow(
@@ -299,8 +364,11 @@ class TorrentListItem extends StatelessWidget {
     );
   }
 
-  List<({IconData icon, String text, String semantics})> _metaEntries() {
-    final items = <({IconData icon, String text, String semantics})>[];
+  List<({IconData icon, String text, String semantics, Color? color})>
+  _metaEntries(BuildContext context) {
+    final colors = context.colorScheme;
+    final items =
+        <({IconData icon, String text, String semantics, Color? color})>[];
     if (torrent.hasMetadata && torrent.totalBytes > 0) {
       final downloaded = formatBytes(torrent.downloadedBytes);
       final total = formatBytes(torrent.totalBytes);
@@ -308,6 +376,7 @@ class TorrentListItem extends StatelessWidget {
         icon: Icons.storage_rounded,
         text: '$downloaded / $total',
         semantics: 'Downloaded $downloaded of $total',
+        color: colors.onSurfaceVariant,
       ));
     }
     if (torrent.downloadRateBps > 0) {
@@ -316,6 +385,7 @@ class TorrentListItem extends StatelessWidget {
         icon: Icons.south_rounded,
         text: rate,
         semantics: 'Download speed $rate',
+        color: colors.primary,
       ));
     }
     if (torrent.uploadRateBps > 0) {
@@ -324,6 +394,7 @@ class TorrentListItem extends StatelessWidget {
         icon: Icons.north_rounded,
         text: rate,
         semantics: 'Upload speed $rate',
+        color: colors.tertiary,
       ));
     }
     return items;
@@ -331,10 +402,11 @@ class TorrentListItem extends StatelessWidget {
 }
 
 class _MetaValue extends StatelessWidget {
-  const _MetaValue({required this.icon, required this.text});
+  const _MetaValue({required this.icon, required this.text, this.color});
 
   final IconData icon;
   final String text;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -342,7 +414,7 @@ class _MetaValue extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Icon(icon, size: 14, color: colors.onSurfaceVariant),
+        Icon(icon, size: 14, color: color ?? colors.onSurfaceVariant),
         const SizedBox(width: AppSpacing.xs),
         Flexible(
           child: Text(

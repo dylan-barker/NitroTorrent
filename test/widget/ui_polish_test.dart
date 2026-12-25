@@ -18,6 +18,8 @@ TorrentSnapshot _snapshot({
   int downloadRateBps = 0,
   int uploadRateBps = 0,
   bool hasMetadata = true,
+  bool? isPaused,
+  bool? isComplete,
 }) {
   return TorrentSnapshot(
     id: id,
@@ -37,8 +39,8 @@ TorrentSnapshot _snapshot({
     workingTrackers: 0,
     failedTrackers: 0,
     hasMetadata: hasMetadata,
-    isPaused: status == TorrentStatus.paused,
-    isComplete: status == TorrentStatus.completed,
+    isPaused: isPaused ?? status == TorrentStatus.paused,
+    isComplete: isComplete ?? status == TorrentStatus.completed,
   );
 }
 
@@ -162,6 +164,97 @@ void main() {
     expect(find.text('30%'), findsOneWidget);
   });
 
+  testWidgets('completed torrent stops, shows Completed and announces once', (
+    tester,
+  ) async {
+    final engine = FakeTorrentEngine();
+    await pumpNitroTorrentApp(
+      tester,
+      preferences: await createOnboardedPreferences(),
+      engine: engine,
+      surfaceSize: const Size(800, 1200),
+    );
+
+    engine.setTorrents(<TorrentSnapshot>[
+      _snapshot(
+        id: 1,
+        name: 'Debian ISO',
+        status: TorrentStatus.completed,
+        progress: 1,
+        totalBytes: 1000,
+        downloadedBytes: 1000,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(engine.pauseCalls, <int>[1]);
+    expect(
+      find.descendant(
+        of: find.byType(TorrentListItem),
+        matching: find.text('Completed'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('torrent-pause-resume-1')),
+      findsNothing,
+    );
+    expect(find.text('Download completed: Debian ISO'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('torrent-menu-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Resume'), findsNothing);
+    expect(find.text('Pause'), findsNothing);
+    expect(find.text('Recheck'), findsOneWidget);
+  });
+
+  testWidgets(
+    'completed torrent stays Completed and hides controls when paused',
+    (tester) async {
+      final engine = FakeTorrentEngine();
+      await pumpNitroTorrentApp(
+        tester,
+        preferences: await createOnboardedPreferences(),
+        engine: engine,
+        surfaceSize: const Size(800, 1200),
+      );
+
+      engine.setTorrents(<TorrentSnapshot>[
+        _snapshot(
+          id: 1,
+          name: 'Debian ISO',
+          status: TorrentStatus.completed,
+          progress: 1,
+          totalBytes: 1000,
+          downloadedBytes: 1000,
+          isPaused: true,
+        ),
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(engine.pauseCalls, isEmpty);
+      expect(
+        find.descendant(
+          of: find.byType(TorrentListItem),
+          matching: find.text('Completed'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(TorrentListItem),
+          matching: find.text('Paused'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('torrent-pause-resume-1')),
+        findsNothing,
+      );
+      expect(find.text('Download completed: Debian ISO'), findsNothing);
+    },
+  );
+
   testWidgets('narrow windows and larger text keep core screens usable', (
     tester,
   ) async {
@@ -262,6 +355,8 @@ void main() {
     ]);
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Debian ISO'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Debian ISO'));
     await tester.pumpAndSettle();
 

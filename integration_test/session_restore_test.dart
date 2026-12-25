@@ -5,7 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:nitro_torrent/data/persistence/torrent_session_store.dart';
-import 'package:nitro_torrent/data/torrent_engine/melon_torrent_engine.dart';
+import 'package:nitro_torrent/data/torrent_engine/libtorrent_dart_engine.dart';
 import 'package:nitro_torrent/data/torrent_engine/torrent_engine.dart';
 import 'package:nitro_torrent/features/downloads/application/torrent_session_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,7 +63,7 @@ void main() {
       directoryProvider: () async => metadata,
     );
 
-    final firstEngine = MelonTorrentEngine();
+    final firstEngine = LibtorrentDartEngine();
     await firstEngine.initialize(
       TorrentEngineConfig(
         downloadDirectory: downloads.path,
@@ -97,7 +97,7 @@ void main() {
     await firstEngine.shutdown();
     expect(firstEngine.isInitialized, isFalse);
 
-    final secondEngine = MelonTorrentEngine();
+    final secondEngine = LibtorrentDartEngine();
     await secondEngine.initialize(
       TorrentEngineConfig(downloadDirectory: downloads.path),
     );

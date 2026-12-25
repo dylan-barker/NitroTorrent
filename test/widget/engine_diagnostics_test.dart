@@ -89,7 +89,7 @@ void main() {
 
     expect(find.text('Engine initialized'), findsOneWidget);
     expect(
-      find.text('melon_libtorrent on TestOS · libtorrent 2.1.2'),
+      find.text('libtorrent_dart on TestOS · libtorrent 2.1.2'),
       findsOneWidget,
     );
     expect(find.text('Available'), findsOneWidget);

@@ -340,6 +340,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.2"
+  libtorrent_dart:
+    dependency: "direct main"
+    description:
+      name: libtorrent_dart
+      sha256: a1d128e1bf0c9c9931b778935c5488bff5801189d3a388a03b0ba69c879ba8a7
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.2.1"
   lints:
     dependency: transitive
     description:
@@ -388,14 +396,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.14.0"
-  melon_libtorrent:
-    dependency: "direct main"
-    description:
-      name: melon_libtorrent
-      sha256: "4d50da1646623cf47f8878585a09b629f9655313277574b60ef1b82f285f9590"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.1.1"
   meta:
     dependency: transitive
     description:

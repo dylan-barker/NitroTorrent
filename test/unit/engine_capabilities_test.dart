@@ -65,19 +65,19 @@ void main() {
     expect(unavailable.summary, contains('engine unavailable'));
   });
 
-  test('MelonEngineProbe documents verified capabilities and gaps', () {
-    final supported = MelonEngineProbe.features
+  test('TorrentEngineProbe documents verified capabilities and gaps', () {
+    final supported = TorrentEngineProbe.features
         .where((feature) => feature.supported)
         .map((feature) => feature.label);
-    final unsupported = MelonEngineProbe.features
+    final unsupported = TorrentEngineProbe.features
         .where((feature) => !feature.supported)
         .map((feature) => feature.label);
 
     expect(supported, contains('Magnet links and .torrent files'));
-    expect(supported, contains('Fast resume and metadata snapshots'));
+    expect(supported, contains('Resume data and live status snapshots'));
     expect(supported, contains('Per-file verified progress'));
+    expect(supported, contains('Tracker and peer lists'));
     expect(supported, contains('Shutdown that keeps downloaded files'));
-    expect(unsupported, contains('Tracker and peer lists'));
     expect(unsupported, contains('Automatic queueing and per-torrent limits'));
     expect(unsupported, contains('Background execution and notifications'));
   });

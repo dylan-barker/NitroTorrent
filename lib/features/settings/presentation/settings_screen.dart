@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/app_preferences_controller.dart';
 import '../../../app/directory_guard.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/download_directory_editor.dart';
 import '../../../core/widgets/settings_section.dart';
 import '../../../core/widgets/theme_mode_selector.dart';
@@ -61,16 +62,11 @@ class SettingsScreen extends ConsumerWidget {
                                   .read(directoryGuardProvider.notifier)
                                   .confirmUsable(path);
                               if (!context.mounted) return;
-                              final messenger = ScaffoldMessenger.maybeOf(
+                              showAppToast(
                                 context,
+                                'Download folder saved.',
+                                kind: AppToastKind.success,
                               );
-                              messenger
-                                ?..hideCurrentSnackBar()
-                                ..showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Download folder saved.'),
-                                  ),
-                                );
                             },
                           ),
                         ),

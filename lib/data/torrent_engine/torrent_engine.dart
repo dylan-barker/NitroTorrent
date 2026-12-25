@@ -368,7 +368,8 @@ abstract interface class TorrentEngine {
   /// Removes the torrent with [id] from the session.
   ///
   /// [deleteFiles] is required so callers must choose explicitly: false keeps
-  /// the downloaded files, true permanently deletes them.
+  /// the downloaded files, true permanently deletes them. Engine-internal
+  /// part files are always removed.
   Future<void> removeTorrent(int id, {required bool deleteFiles});
 
   /// Files of the torrent with [id]; empty until metadata is available.

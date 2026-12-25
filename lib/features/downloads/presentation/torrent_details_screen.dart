@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/nitro_progress_bar.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/secondary_button.dart';
 import '../../../core/widgets/settings_section.dart';
@@ -43,7 +44,7 @@ class TorrentDetailsScreen extends ConsumerWidget {
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
-                  maxWidth: AppSpacing.contentMaxWidth,
+                  maxWidth: AppSpacing.detailMaxWidth,
                 ),
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
@@ -157,20 +158,18 @@ class _DetailsBody extends ConsumerWidget {
         SettingsSection(
           title: 'Trackers',
           description:
-              'Counts reported by the engine. Named tracker addresses are not '
-              'exposed by melon_libtorrent.',
+              'Tracker count reported by the engine. Tracker addresses and '
+              'per-tracker status are not listed here.',
           children: <Widget>[
             _InfoRow(label: 'Total', value: '${torrent.trackerCount}'),
-            _InfoRow(label: 'Working', value: '${torrent.workingTrackers}'),
-            _InfoRow(label: 'Failed', value: '${torrent.failedTrackers}'),
           ],
         ),
         const SizedBox(height: AppSpacing.xl),
         SettingsSection(
           title: 'Peers',
           description:
-              'Peer addresses are not exposed by the engine; only connection '
-              'counts are available.',
+              'Only connection counts are shown here; peer addresses are not '
+              'listed.',
           children: <Widget>[
             _InfoRow(label: 'Connected peers', value: '${torrent.peers}'),
             _InfoRow(label: 'Connected seeds', value: '${torrent.seeds}'),
@@ -240,91 +239,137 @@ class _HeaderCard extends ConsumerWidget {
         !torrent.hasMetadata &&
         torrent.status == TorrentStatus.fetchingMetadata;
     final error = torrent.errorMessage?.trim();
+    final isDark = colors.brightness == Brightness.dark;
 
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Semantics(
-              header: true,
-              child: Text(title, style: context.textTheme.titleLarge),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              children: <Widget>[
-                Icon(visual.icon, size: 18, color: visual.color),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: Text(
-                    visual.label,
-                    style: context.textTheme.labelLarge?.copyWith(
-                      color: visual.color,
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: <Color>[
+                    colors.surfaceContainerLow,
+                    Color.alphaBlend(
+                      visual.color.withValues(alpha: isDark ? 0.06 : 0.035),
+                      colors.surfaceContainerLow,
                     ),
-                  ),
-                ),
-              ],
-            ),
-            if (error != null && error.isNotEmpty) ...<Widget>[
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                error,
-                style: context.textTheme.bodySmall?.copyWith(
-                  color: colors.error,
+                  ],
                 ),
               ),
-            ],
-            const SizedBox(height: AppSpacing.lg),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: LinearProgressIndicator(
-                    value: indeterminate
-                        ? null
-                        : torrent.progress.clamp(0.0, 1.0),
-                    minHeight: 8,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    backgroundColor: colors.surfaceContainerHighest,
-                    color: torrentProgressColor(context, torrent.status),
-                    semanticsLabel: '$title progress',
-                    semanticsValue: showPercent ? '$percent%' : null,
-                  ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 4,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[
+                    visual.color.withValues(alpha: 0.95),
+                    visual.color.withValues(alpha: 0.2),
+                  ],
                 ),
-                if (showPercent) ...<Widget>[
-                  const SizedBox(width: AppSpacing.md),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    TorrentStatusBadge(visual: visual, size: 56),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              title,
+                              style: context.textTheme.titleLarge,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          TorrentStatusPill(visual: visual),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (error != null && error.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: AppSpacing.sm),
                   Text(
-                    '$percent%',
-                    style: context.textTheme.labelLarge?.copyWith(
-                      fontFeatures: AppTypography.tabularFigures,
+                    error,
+                    style: context.textTheme.bodySmall?.copyWith(
+                      color: colors.error,
                     ),
                   ),
                 ],
+                const SizedBox(height: AppSpacing.lg),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: NitroProgressBar(
+                        value: indeterminate
+                            ? null
+                            : torrent.progress.clamp(0.0, 1.0),
+                        color: torrentProgressColor(context, torrent.status),
+                        height: 8,
+                        semanticsLabel: '$title progress',
+                        semanticsValue: showPercent ? '$percent%' : null,
+                      ),
+                    ),
+                    if (showPercent) ...<Widget>[
+                      const SizedBox(width: AppSpacing.md),
+                      Text(
+                        '$percent%',
+                        style: context.textTheme.labelLarge?.copyWith(
+                          fontFeatures: AppTypography.tabularFigures,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Wrap(
+                  spacing: AppSpacing.md,
+                  runSpacing: AppSpacing.sm,
+                  children: <Widget>[
+                    if (!torrent.isComplete)
+                      PrimaryButton(
+                        key: const Key('details-pause-resume'),
+                        label: paused ? 'Resume' : 'Pause',
+                        icon: paused
+                            ? Icons.play_arrow_rounded
+                            : Icons.pause_rounded,
+                        onPressed: () =>
+                            toggleTorrentPause(context, ref, torrent),
+                      ),
+                    SecondaryButton(
+                      key: const Key('details-recheck'),
+                      label: 'Recheck',
+                      icon: Icons.fact_check_outlined,
+                      onPressed: () async {
+                        await recheckTorrent(context, ref, torrent);
+                      },
+                    ),
+                  ],
+                ),
               ],
             ),
-            const SizedBox(height: AppSpacing.lg),
-            Wrap(
-              spacing: AppSpacing.md,
-              runSpacing: AppSpacing.sm,
-              children: <Widget>[
-                PrimaryButton(
-                  key: const Key('details-pause-resume'),
-                  label: paused ? 'Resume' : 'Pause',
-                  icon: paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                  onPressed: () => toggleTorrentPause(context, ref, torrent),
-                ),
-                SecondaryButton(
-                  key: const Key('details-recheck'),
-                  label: 'Recheck',
-                  icon: Icons.fact_check_outlined,
-                  onPressed: () async {
-                    await recheckTorrent(context, ref, torrent);
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

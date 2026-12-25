@@ -13,14 +13,14 @@ abstract final class AppTheme {
       onPrimary: AppColors.lightOnPrimary,
       primaryContainer: AppColors.lightPrimaryContainer,
       onPrimaryContainer: AppColors.lightOnPrimaryContainer,
+      tertiary: AppColors.lightTertiary,
+      onTertiary: AppColors.lightOnTertiary,
+      tertiaryContainer: AppColors.lightTertiaryContainer,
+      onTertiaryContainer: AppColors.lightOnTertiaryContainer,
       secondary: AppColors.lightSecondary,
       onSecondary: AppColors.lightOnSecondary,
       secondaryContainer: AppColors.lightSecondaryContainer,
       onSecondaryContainer: AppColors.lightOnSecondaryContainer,
-      tertiary: AppColors.lightSecondary,
-      onTertiary: AppColors.lightOnSecondary,
-      tertiaryContainer: AppColors.lightSecondaryContainer,
-      onTertiaryContainer: AppColors.lightOnSecondaryContainer,
       error: AppColors.lightError,
       onError: AppColors.lightOnError,
       errorContainer: AppColors.lightErrorContainer,
@@ -52,14 +52,14 @@ abstract final class AppTheme {
       onPrimary: AppColors.darkOnPrimary,
       primaryContainer: AppColors.darkPrimaryContainer,
       onPrimaryContainer: AppColors.darkOnPrimaryContainer,
+      tertiary: AppColors.darkTertiary,
+      onTertiary: AppColors.darkOnTertiary,
+      tertiaryContainer: AppColors.darkTertiaryContainer,
+      onTertiaryContainer: AppColors.darkOnTertiaryContainer,
       secondary: AppColors.darkSecondary,
       onSecondary: AppColors.darkOnSecondary,
       secondaryContainer: AppColors.darkSecondaryContainer,
       onSecondaryContainer: AppColors.darkOnSecondaryContainer,
-      tertiary: AppColors.darkSecondary,
-      onTertiary: AppColors.darkOnSecondary,
-      tertiaryContainer: AppColors.darkSecondaryContainer,
-      onTertiaryContainer: AppColors.darkOnSecondaryContainer,
       error: AppColors.darkError,
       onError: AppColors.darkOnError,
       errorContainer: AppColors.darkErrorContainer,
@@ -133,6 +133,25 @@ abstract final class AppTheme {
         color: colors.outlineVariant,
         thickness: 1,
         space: 1,
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: colors.surfaceContainerLow,
+        selectedColor: colors.primaryContainer,
+        disabledColor: colors.surfaceContainer,
+        labelStyle: textTheme.labelMedium?.copyWith(
+          color: colors.onSurface,
+          fontWeight: FontWeight.w600,
+        ),
+        secondaryLabelStyle: textTheme.labelMedium?.copyWith(
+          color: colors.onSurfaceVariant,
+        ),
+        checkmarkColor: colors.onPrimaryContainer,
+        side: BorderSide(color: colors.outlineVariant),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+        elevation: 0,
+        pressElevation: 0,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -228,28 +247,6 @@ abstract final class AppTheme {
           );
         }),
       ),
-      navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: colors.surfaceContainerLow,
-        elevation: 0,
-        indicatorColor: colors.primaryContainer,
-        useIndicator: true,
-        minWidth: 76,
-        selectedIconTheme: IconThemeData(
-          size: 24,
-          color: colors.onPrimaryContainer,
-        ),
-        unselectedIconTheme: IconThemeData(
-          size: 24,
-          color: colors.onSurfaceVariant,
-        ),
-        selectedLabelTextStyle: textTheme.labelMedium?.copyWith(
-          color: colors.onSurface,
-          fontWeight: FontWeight.w600,
-        ),
-        unselectedLabelTextStyle: textTheme.labelMedium?.copyWith(
-          color: colors.onSurfaceVariant,
-        ),
-      ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: colors.primary,
         foregroundColor: colors.onPrimary,
@@ -262,17 +259,6 @@ abstract final class AppTheme {
         extendedTextStyle: textTheme.labelLarge?.copyWith(
           color: colors.onPrimary,
         ),
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: colors.inverseSurface,
-        contentTextStyle: textTheme.bodyMedium?.copyWith(
-          color: colors.onInverseSurface,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.control),
-        ),
-        insetPadding: const EdgeInsets.all(AppSpacing.lg),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: colors.surfaceContainerHigh,

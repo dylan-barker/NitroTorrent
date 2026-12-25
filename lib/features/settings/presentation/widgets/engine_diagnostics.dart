@@ -141,7 +141,7 @@ class _EngineReport extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       ready
-                          ? 'melon_libtorrent on ${capabilities.platform} · '
+                          ? 'libtorrent_dart on ${capabilities.platform} · '
                                 'libtorrent ${capabilities.libraryVersion ?? 'unknown'}'
                           : capabilities.error ?? 'Engine is not initialized.',
                       style: textTheme.bodySmall?.copyWith(
