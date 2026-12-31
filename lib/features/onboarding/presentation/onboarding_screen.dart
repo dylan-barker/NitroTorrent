@@ -394,6 +394,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final canContinue = !_busy && !waitingForDefault;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -435,7 +436,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       child: LinearProgressIndicator(
                         value: (_step + 1) / _stepCount,
                         minHeight: 6,
-                        backgroundColor: colors.surfaceContainerHighest,
+                        backgroundColor: colors.surfaceContainerHighest
+                            .withValues(alpha: 0.5),
                       ),
                     ),
                   ),

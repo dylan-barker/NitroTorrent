@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import 'glass_panel.dart';
 
 /// Titled card that groups related settings rows.
 class SettingsSection extends StatelessWidget {
@@ -57,7 +58,7 @@ class SettingsSection extends StatelessWidget {
             ],
           ),
         ),
-        Card(
+        GlassPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: rows,

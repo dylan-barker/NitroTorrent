@@ -7,6 +7,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/glass_app_bar.dart';
+import '../../../core/widgets/glass_panel.dart';
 import '../../../core/widgets/nitro_progress_bar.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/secondary_button.dart';
@@ -29,7 +31,8 @@ class TorrentDetailsScreen extends ConsumerWidget {
     final torrent = downloads.value?[torrentId];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Torrent details')),
+      backgroundColor: Colors.transparent,
+      appBar: const GlassAppBar(title: Text('Torrent details')),
       body: SafeArea(
         top: false,
         child: LayoutBuilder(
@@ -241,8 +244,8 @@ class _HeaderCard extends ConsumerWidget {
     final error = torrent.errorMessage?.trim();
     final isDark = colors.brightness == Brightness.dark;
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    return GlassPanel(
+      blurSigma: 18,
       child: Stack(
         children: <Widget>[
           Positioned.fill(
@@ -252,11 +255,8 @@ class _HeaderCard extends ConsumerWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: <Color>[
-                    colors.surfaceContainerLow,
-                    Color.alphaBlend(
-                      visual.color.withValues(alpha: isDark ? 0.06 : 0.035),
-                      colors.surfaceContainerLow,
-                    ),
+                    visual.color.withValues(alpha: isDark ? 0.065 : 0.04),
+                    Colors.transparent,
                   ],
                 ),
               ),
@@ -567,7 +567,9 @@ class _TorrentFileRow extends StatelessWidget {
                   value: file.progress,
                   minHeight: 5,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
-                  backgroundColor: colors.surfaceContainerHighest,
+                  backgroundColor: colors.surfaceContainerHighest.withValues(
+                    alpha: 0.5,
+                  ),
                   color: colors.primary,
                   semanticsLabel: '$name progress',
                   semanticsValue: '$percent%',

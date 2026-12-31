@@ -5,6 +5,7 @@ import '../../../../core/format/byte_format.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/glass_panel.dart';
 import '../../../../data/torrent_engine/torrent_engine.dart';
 import '../../application/downloads_controller.dart';
 
@@ -97,50 +98,49 @@ class DownloadsSummary extends ConsumerWidget {
                 ],
               );
 
-        return Container(
+        final content = compact
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  metrics,
+                  const SizedBox(height: AppSpacing.md),
+                  counts,
+                ],
+              )
+            : metrics;
+
+        return GlassPanel(
           key: const Key('downloads-summary'),
-          padding: EdgeInsets.all(compact ? AppSpacing.lg : AppSpacing.xl),
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.cardBorder,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: <Color>[
-                Color.alphaBlend(
-                  colors.primary.withValues(alpha: isDark ? 0.16 : 0.08),
-                  colors.surfaceContainerLow,
-                ),
-                colors.surfaceContainerLow,
-                Color.alphaBlend(
-                  colors.tertiary.withValues(alpha: isDark ? 0.08 : 0.04),
-                  colors.surfaceContainerLow,
-                ),
-              ],
-              stops: const <double>[0, 0.55, 1],
-            ),
-            border: Border.all(
-              color: colors.primary.withValues(alpha: isDark ? 0.26 : 0.16),
-            ),
-            boxShadow: isDark
-                ? <BoxShadow>[
-                    BoxShadow(
-                      color: colors.primary.withValues(alpha: 0.08),
-                      blurRadius: 28,
-                      offset: const Offset(0, 12),
-                    ),
-                  ]
-                : null,
+          blurSigma: 18,
+          border: Border.all(
+            color: colors.primary.withValues(alpha: isDark ? 0.26 : 0.16),
           ),
-          child: compact
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    metrics,
-                    const SizedBox(height: AppSpacing.md),
-                    counts,
-                  ],
-                )
-              : metrics,
+          child: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: <Color>[
+                        colors.primary.withValues(alpha: isDark ? 0.18 : 0.10),
+                        Colors.transparent,
+                        colors.tertiary.withValues(alpha: isDark ? 0.10 : 0.06),
+                      ],
+                      stops: const <double>[0, 0.55, 1],
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.all(
+                  compact ? AppSpacing.lg : AppSpacing.xl,
+                ),
+                child: content,
+              ),
+            ],
+          ),
         );
       },
     );

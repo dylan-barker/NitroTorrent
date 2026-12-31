@@ -19,5 +19,7 @@ All notable changes to NitroTorrent are documented in this file.
   completion toast.
 - Remembered torrent sessions, original save folders, pause state and file
   selections across launches.
+- Liquid-glass interface with frosted translucent surfaces, glass bars, glass
+  dialogs and an ambient backdrop.
 - Light, dark and system themes with adaptive navigation and accessibility
   support.

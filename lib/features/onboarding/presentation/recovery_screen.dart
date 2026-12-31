@@ -8,6 +8,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/download_directory_editor.dart';
+import '../../../core/widgets/glass_panel.dart';
 import '../../../core/widgets/secondary_button.dart';
 
 /// Shown at startup when the previously saved download folder is missing or
@@ -63,6 +64,7 @@ class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
 
     return Scaffold(
       key: const Key('recovery-screen'),
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -112,7 +114,7 @@ class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: AppSpacing.xl),
-                  Card(
+                  GlassPanel(
                     child: Padding(
                       padding: const EdgeInsets.all(AppSpacing.lg),
                       child: Row(

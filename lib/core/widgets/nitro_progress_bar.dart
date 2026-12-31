@@ -29,7 +29,9 @@ class NitroProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
     final radius = BorderRadius.circular(height);
-    final trackColor = backgroundColor ?? colors.surfaceContainerHighest;
+    final trackColor =
+        backgroundColor ??
+        colors.surfaceContainerHighest.withValues(alpha: 0.55);
 
     return Container(
       height: height,

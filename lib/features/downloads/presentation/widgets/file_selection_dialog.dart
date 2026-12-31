@@ -5,6 +5,7 @@ import '../../../../core/format/byte_format.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/glass_dialog.dart';
 import '../../../../data/torrent_engine/torrent_engine.dart';
 import '../../application/downloads_controller.dart';
 import '../../application/downloads_view_state.dart';
@@ -109,7 +110,7 @@ class _FileSelectionDialogState extends ConsumerState<FileSelectionDialog> {
   Widget _buildWaiting(BuildContext context) {
     final colors = context.colorScheme;
     final textTheme = context.textTheme;
-    return AlertDialog(
+    return GlassDialog(
       key: const Key('file-picker-dialog'),
       title: const Text('Choose files to download'),
       content: SizedBox(
@@ -160,7 +161,7 @@ class _FileSelectionDialogState extends ConsumerState<FileSelectionDialog> {
     final message = error is TorrentEngineException
         ? error.message
         : 'The torrent’s files could not be read.';
-    return AlertDialog(
+    return GlassDialog(
       key: const Key('file-picker-dialog'),
       title: const Text('Choose files to download'),
       content: SizedBox(
@@ -203,7 +204,7 @@ class _FileSelectionDialogState extends ConsumerState<FileSelectionDialog> {
         .fold<int>(0, (sum, file) => sum + file.size);
     final noneSelected = selected.isEmpty;
 
-    return AlertDialog(
+    return GlassDialog(
       key: const Key('file-picker-dialog'),
       title: const Text('Choose files to download'),
       content: SizedBox(

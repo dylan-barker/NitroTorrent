@@ -14,6 +14,7 @@ class StartupCheckingScreen extends StatelessWidget {
 
     return Scaffold(
       key: const Key('startup-checking-screen'),
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: Padding(

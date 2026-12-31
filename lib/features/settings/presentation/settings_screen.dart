@@ -6,6 +6,7 @@ import '../../../app/directory_guard.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/download_directory_editor.dart';
+import '../../../core/widgets/glass_app_bar.dart';
 import '../../../core/widgets/settings_section.dart';
 import '../../../core/widgets/theme_mode_selector.dart';
 import 'widgets/engine_diagnostics.dart';
@@ -21,7 +22,8 @@ class SettingsScreen extends ConsumerWidget {
     final preferences = ref.watch(appPreferencesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      backgroundColor: Colors.transparent,
+      appBar: const GlassAppBar(title: Text('Settings')),
       body: SafeArea(
         top: false,
         child: LayoutBuilder(

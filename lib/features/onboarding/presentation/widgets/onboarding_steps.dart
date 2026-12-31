@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../../../../core/widgets/download_directory_editor.dart';
+import '../../../../core/widgets/glass_panel.dart';
 import '../../../../core/widgets/speed_limit_field.dart';
 import '../../../../core/widgets/theme_mode_selector.dart';
 import '../../../../data/platform/directory_service.dart';
@@ -77,7 +78,7 @@ class WelcomeStep extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: colors.surfaceContainerLow,
+                    color: colors.surfaceContainerLow.withValues(alpha: 0.55),
                     border: Border.all(
                       color: colors.primary.withValues(alpha: 0.18),
                     ),
@@ -110,7 +111,7 @@ class WelcomeStep extends StatelessWidget {
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: AppSpacing.xl),
-        const Card(
+        const GlassPanel(
           child: Padding(
             padding: EdgeInsets.all(AppSpacing.lg),
             child: Column(
@@ -220,7 +221,7 @@ class DownloadLocationStep extends StatelessWidget {
               'for a torrent. You can change this later in Settings.',
         ),
         const SizedBox(height: AppSpacing.xl),
-        Card(
+        GlassPanel(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Row(
@@ -437,7 +438,7 @@ class ReviewStep extends StatelessWidget {
               'them later in Settings.',
         ),
         const SizedBox(height: AppSpacing.xl),
-        Card(
+        GlassPanel(
           child: Column(
             children: <Widget>[
               _ReviewRow(

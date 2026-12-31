@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_theme.dart';
+import '../core/widgets/app_backdrop.dart';
 import 'app_preferences_controller.dart';
 import 'directory_guard.dart';
 import 'router.dart';
@@ -49,6 +50,12 @@ class _NitroTorrentAppState extends ConsumerState<NitroTorrentApp>
       darkTheme: AppTheme.dark(),
       themeMode: themeMode,
       routerConfig: router,
+      builder: (context, child) {
+        return Stack(
+          fit: StackFit.expand,
+          children: <Widget>[const AppBackdrop(), ?child],
+        );
+      },
     );
   }
 }

@@ -25,6 +25,9 @@ Riverpod and GoRouter. The torrent engine is provided by
 [`libtorrent_dart`](https://pub.dev/packages/libtorrent_dart), wrapped behind a
 small app-owned interface so the UI stays independent of native types.
 
+The interface uses frosted glass panels over a soft ambient backdrop, with
+matching light and dark themes.
+
 There is no account, no advertising and no app telemetry. Settings, torrent
 sessions and downloaded files stay on your computer.
 
@@ -59,9 +62,9 @@ The per-user installer does not require administrator rights.
   pauses them automatically instead of seeding and shows one completion toast.
 - Torrents, original save folders, pause state and file selections are restored
   on the next launch.
-- Light, dark and system themes with responsive navigation for narrow and wide
-  windows, screen-reader labels, keyboard-friendly Material controls and
-  reduced-motion support.
+- Light, dark and system themes with a liquid-glass interface, responsive
+  navigation for narrow and wide windows, screen-reader labels, keyboard-friendly
+  Material controls and reduced-motion support.
 
 ## Screenshots
 
@@ -69,7 +72,7 @@ The per-user installer does not require administrator rights.
 | --- | --- |
 | <img src="docs/screenshots/downloads-light.webp" alt="NitroTorrent downloads dashboard in light mode" width="100%"> | <img src="docs/screenshots/torrent-details-dark.webp" alt="NitroTorrent torrent details screen" width="100%"> |
 
-<p align="center"><sub>Screenshots use demo transfer data. More media is in <a href="docs/screenshots">docs/screenshots</a>.</sub></p>
+<p align="center"><sub>Screenshots use fictional demo names and transfer data. More media is in <a href="docs/screenshots">docs/screenshots</a>.</sub></p>
 
 ## Platform support
 

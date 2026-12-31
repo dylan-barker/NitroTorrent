@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_toast.dart';
+import '../../../core/widgets/glass_dialog.dart';
 import '../../../data/torrent_engine/torrent_engine.dart';
 import '../application/downloads_controller.dart';
 import '../application/file_selection.dart';
@@ -143,23 +144,21 @@ class _RemoveChoiceDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
-    return AlertDialog(
+    return GlassDialog(
       title: const Text('Remove torrent?'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text('Choose what happens to downloaded files for “$name”.'),
-            const SizedBox(height: 12),
-            Text(
-              'Keep files leaves the data on disk. Delete files removes the '
-              'data permanently after one more confirmation.',
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: colors.onSurfaceVariant),
-            ),
-          ],
-        ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('Choose what happens to downloaded files for “$name”.'),
+          const SizedBox(height: 12),
+          Text(
+            'Keep files leaves the data on disk. Delete files removes the '
+            'data permanently after one more confirmation.',
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: colors.onSurfaceVariant),
+          ),
+        ],
       ),
       actions: <Widget>[
         TextButton(
@@ -196,15 +195,13 @@ class _DeleteFilesDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
-    return AlertDialog(
+    return GlassDialog(
       title: const Text('Delete downloaded files?'),
-      content: SingleChildScrollView(
-        child: Text(
-          'This permanently deletes the downloaded files for “$name”. '
-          'This cannot be undone.',
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: colors.onSurface),
-        ),
+      content: Text(
+        'This permanently deletes the downloaded files for “$name”. '
+        'This cannot be undone.',
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: colors.onSurface),
       ),
       actions: <Widget>[
         TextButton(

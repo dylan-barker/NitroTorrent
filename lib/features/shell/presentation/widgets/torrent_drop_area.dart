@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/glass_panel.dart';
 
 /// Wraps the app so `.torrent` files can be dropped anywhere in the window.
 ///
@@ -63,8 +64,8 @@ class _TorrentDropAreaState extends State<TorrentDropArea> {
                   key: const Key('torrent-drop-overlay'),
                   color: colors.primary.withValues(alpha: 0.14),
                   child: Center(
-                    child: Card(
-                      elevation: 3,
+                    child: GlassPanel(
+                      blurSigma: 20,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.xl,

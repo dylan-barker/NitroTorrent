@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_logo.dart';
+import '../../../../core/widgets/glass_panel.dart';
 
 /// Desktop navigation sidebar with large, keyboard-accessible destination
 /// buttons. It is used at medium and wide window sizes.
@@ -20,7 +22,7 @@ class AppSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colorScheme;
+    final tokens = AppGlassTokens.of(context);
     final destinations =
         <
           ({String keyName, IconData icon, IconData selectedIcon, String label})
@@ -39,55 +41,51 @@ class AppSidebar extends StatelessWidget {
           ),
         ];
 
-    return Container(
-      key: const Key('app-sidebar'),
+    return SizedBox(
       width: expanded ? 248 : 96,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[
-            colors.surfaceContainerLow,
-            colors.surfaceContainerLowest,
-          ],
-        ),
-        border: Border(right: BorderSide(color: colors.outlineVariant)),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: expanded
-              ? CrossAxisAlignment.stretch
-              : CrossAxisAlignment.center,
-          children: <Widget>[
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                expanded ? AppSpacing.xl : 0,
-                expanded ? AppSpacing.xl : AppSpacing.lg,
-                expanded ? AppSpacing.lg : 0,
-                expanded ? AppSpacing.xl : AppSpacing.lg,
-              ),
-              child: _BrandMark(showWordmark: expanded),
-            ),
-            for (var index = 0; index < destinations.length; index++)
+      child: GlassPanel(
+        key: const Key('app-sidebar'),
+        chrome: true,
+        borderRadius: BorderRadius.zero,
+        blurSigma: 20,
+        showShadow: false,
+        border: Border(right: BorderSide(color: tokens.chromeBorder)),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: expanded
+                ? CrossAxisAlignment.stretch
+                : CrossAxisAlignment.center,
+            children: <Widget>[
               Padding(
                 padding: EdgeInsets.fromLTRB(
-                  expanded ? AppSpacing.md : AppSpacing.sm,
-                  0,
-                  expanded ? AppSpacing.md : AppSpacing.sm,
-                  AppSpacing.sm,
+                  expanded ? AppSpacing.xl : 0,
+                  expanded ? AppSpacing.xl : AppSpacing.lg,
+                  expanded ? AppSpacing.lg : 0,
+                  expanded ? AppSpacing.xl : AppSpacing.lg,
                 ),
-                child: _SidebarButton(
-                  key: Key(destinations[index].keyName),
-                  selected: selectedIndex == index,
-                  expanded: expanded,
-                  icon: destinations[index].icon,
-                  selectedIcon: destinations[index].selectedIcon,
-                  label: destinations[index].label,
-                  onTap: () => onDestinationSelected(index),
-                ),
+                child: _BrandMark(showWordmark: expanded),
               ),
-          ],
+              for (var index = 0; index < destinations.length; index++)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    expanded ? AppSpacing.md : AppSpacing.sm,
+                    0,
+                    expanded ? AppSpacing.md : AppSpacing.sm,
+                    AppSpacing.sm,
+                  ),
+                  child: _SidebarButton(
+                    key: Key(destinations[index].keyName),
+                    selected: selectedIndex == index,
+                    expanded: expanded,
+                    icon: destinations[index].icon,
+                    selectedIcon: destinations[index].selectedIcon,
+                    label: destinations[index].label,
+                    onTap: () => onDestinationSelected(index),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

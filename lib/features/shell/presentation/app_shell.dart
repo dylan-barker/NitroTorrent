@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_toast.dart';
+import '../../../core/widgets/glass_panel.dart';
 import '../../downloads/application/downloads_controller.dart';
 import '../../downloads/presentation/add_torrent_flow.dart';
 import 'widgets/app_sidebar.dart';
@@ -50,8 +50,6 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colorScheme;
-
     ref.listen<AsyncValue<TorrentCompletedEvent>>(
       torrentCompletedEventsProvider,
       (previous, next) {
@@ -78,26 +76,38 @@ class _AppShellState extends ConsumerState<AppShell> {
 
           if (isCompact) {
             return Scaffold(
+              backgroundColor: Colors.transparent,
               body: widget.navigationShell,
-              bottomNavigationBar: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: colors.outlineVariant)),
+              bottomNavigationBar: SafeArea(
+                top: false,
+                minimum: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  AppSpacing.md,
                 ),
-                child: NavigationBar(
-                  selectedIndex: widget.navigationShell.currentIndex,
-                  onDestinationSelected: _selectBranch,
-                  destinations: const <NavigationDestination>[
-                    NavigationDestination(
-                      icon: Icon(Icons.download_outlined),
-                      selectedIcon: Icon(Icons.download_rounded),
-                      label: 'Downloads',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.settings_outlined),
-                      selectedIcon: Icon(Icons.settings_rounded),
-                      label: 'Settings',
-                    ),
-                  ],
+                child: GlassPanel(
+                  chrome: true,
+                  borderRadius: BorderRadius.circular(28),
+                  blurSigma: 24,
+                  child: NavigationBar(
+                    backgroundColor: Colors.transparent,
+                    surfaceTintColor: Colors.transparent,
+                    selectedIndex: widget.navigationShell.currentIndex,
+                    onDestinationSelected: _selectBranch,
+                    destinations: const <NavigationDestination>[
+                      NavigationDestination(
+                        icon: Icon(Icons.download_outlined),
+                        selectedIcon: Icon(Icons.download_rounded),
+                        label: 'Downloads',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.settings_outlined),
+                        selectedIcon: Icon(Icons.settings_rounded),
+                        label: 'Settings',
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -107,7 +117,9 @@ class _AppShellState extends ConsumerState<AppShell> {
               constraints.maxWidth >= AppBreakpoints.expandedRail;
 
           return Scaffold(
+            backgroundColor: Colors.transparent,
             body: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 AppSidebar(
                   selectedIndex: widget.navigationShell.currentIndex,

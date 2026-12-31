@@ -6,6 +6,7 @@ import '../../../app/router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/glass_app_bar.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/secondary_button.dart';
 import '../../../data/torrent_engine/torrent_engine.dart';
@@ -39,7 +40,8 @@ class DownloadsScreen extends ConsumerWidget {
     final isCompact = MediaQuery.sizeOf(context).width < AppBreakpoints.compact;
 
     return Scaffold(
-      appBar: AppBar(
+      backgroundColor: Colors.transparent,
+      appBar: GlassAppBar(
         title: Text(isCompact ? 'NitroTorrent' : 'Downloads'),
         actions: <Widget>[
           if (hasTorrents && !isCompact)

@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/glass_panel.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/secondary_button.dart';
 import '../../../../data/platform/torrent_file_picker.dart';
@@ -19,7 +20,10 @@ Future<bool?> showAddTorrentSheet(BuildContext context) {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    showDragHandle: false,
+    constraints: const BoxConstraints(maxWidth: 680),
     builder: (context) => const AddTorrentSheet(),
   );
 }
@@ -131,112 +135,175 @@ class _AddTorrentSheetState extends ConsumerState<AddTorrentSheet> {
     final colors = context.colorScheme;
     final textTheme = context.textTheme;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final maxSheetHeight =
+        MediaQuery.sizeOf(context).height - bottomInset - AppSpacing.xl * 2;
 
     return Padding(
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: Center(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.md + bottomInset,
+      ),
+      child: SizedBox(
+        width: double.infinity,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.xl,
-              AppSpacing.sm,
-              AppSpacing.xl,
-              AppSpacing.xl,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Semantics(
-                  header: true,
-                  child: Text('Add torrent', style: textTheme.headlineSmall),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Paste a magnet link or choose a .torrent file. Files are '
-                  'saved in your download folder.',
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                SegmentedButton<_AddMode>(
-                  segments: const <ButtonSegment<_AddMode>>[
-                    ButtonSegment<_AddMode>(
-                      value: _AddMode.magnet,
-                      icon: Icon(Icons.link_rounded),
-                      label: Text('Magnet link'),
-                    ),
-                    ButtonSegment<_AddMode>(
-                      value: _AddMode.file,
-                      icon: Icon(Icons.description_outlined),
-                      label: Text('.torrent file'),
-                    ),
-                  ],
-                  selected: <_AddMode>{_mode},
-                  onSelectionChanged: _submitting
-                      ? null
-                      : (selection) => _selectMode(selection.first),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                if (_mode == _AddMode.magnet)
-                  _buildMagnetInput(context)
-                else
-                  _buildFileInput(context),
-                if (_error != null) ...<Widget>[
-                  const SizedBox(height: AppSpacing.md),
-                  Semantics(
-                    liveRegion: true,
-                    child: Row(
-                      key: const Key('add-torrent-error'),
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Icon(
-                          Icons.error_outline_rounded,
-                          size: 18,
-                          color: colors.error,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            _error!,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colors.error,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.xl),
-                Row(
+          constraints: BoxConstraints(maxHeight: maxSheetHeight),
+          child: GlassPanel(
+            borderRadius: BorderRadius.circular(28),
+            blurSigma: 24,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final availableHeight = constraints.hasBoundedHeight
+                    ? constraints.maxHeight
+                    : MediaQuery.sizeOf(context).height -
+                          bottomInset -
+                          AppSpacing.xl * 2;
+                final listMaxHeight = (availableHeight - 24).clamp(
+                  0.0,
+                  double.infinity,
+                );
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Expanded(
-                      child: SecondaryButton(
-                        key: const Key('add-torrent-cancel'),
-                        label: 'Cancel',
-                        onPressed: _submitting
-                            ? null
-                            : () => Navigator.of(context).pop(false),
-                        expand: true,
+                    const SizedBox(height: AppSpacing.md),
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: colors.onSurfaceVariant.withValues(
+                            alpha: 0.45,
+                          ),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: PrimaryButton(
-                        key: const Key('add-torrent-submit'),
-                        label: 'Add torrent',
-                        icon: Icons.add_rounded,
-                        isLoading: _submitting,
-                        onPressed: _submitting ? null : _submit,
-                        expand: true,
+                    const SizedBox(height: AppSpacing.sm),
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: 560,
+                          maxHeight: listMaxHeight,
+                        ),
+                        child: ListView(
+                          primary: false,
+                          shrinkWrap: true,
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.xl,
+                            AppSpacing.sm,
+                            AppSpacing.xl,
+                            AppSpacing.xl,
+                          ),
+                          children: <Widget>[
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                Semantics(
+                                  header: true,
+                                  child: Text(
+                                    'Add torrent',
+                                    style: textTheme.headlineSmall,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                Text(
+                                  'Paste a magnet link or choose a .torrent file. Files are '
+                                  'saved in your download folder.',
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
+                                SegmentedButton<_AddMode>(
+                                  segments: const <ButtonSegment<_AddMode>>[
+                                    ButtonSegment<_AddMode>(
+                                      value: _AddMode.magnet,
+                                      icon: Icon(Icons.link_rounded),
+                                      label: Text('Magnet link'),
+                                    ),
+                                    ButtonSegment<_AddMode>(
+                                      value: _AddMode.file,
+                                      icon: Icon(Icons.description_outlined),
+                                      label: Text('.torrent file'),
+                                    ),
+                                  ],
+                                  selected: <_AddMode>{_mode},
+                                  onSelectionChanged: _submitting
+                                      ? null
+                                      : (selection) =>
+                                            _selectMode(selection.first),
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
+                                if (_mode == _AddMode.magnet)
+                                  _buildMagnetInput(context)
+                                else
+                                  _buildFileInput(context),
+                                if (_error != null) ...<Widget>[
+                                  const SizedBox(height: AppSpacing.md),
+                                  Semantics(
+                                    liveRegion: true,
+                                    child: Row(
+                                      key: const Key('add-torrent-error'),
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: <Widget>[
+                                        Icon(
+                                          Icons.error_outline_rounded,
+                                          size: 18,
+                                          color: colors.error,
+                                        ),
+                                        const SizedBox(width: AppSpacing.sm),
+                                        Expanded(
+                                          child: Text(
+                                            _error!,
+                                            style: textTheme.bodySmall
+                                                ?.copyWith(color: colors.error),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: AppSpacing.xl),
+                                Row(
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: SecondaryButton(
+                                        key: const Key('add-torrent-cancel'),
+                                        label: 'Cancel',
+                                        onPressed: _submitting
+                                            ? null
+                                            : () =>
+                                                  Navigator.of(context)
+                                                      .pop(false),
+                                        expand: true,
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.md),
+                                    Expanded(
+                                      child: PrimaryButton(
+                                        key: const Key('add-torrent-submit'),
+                                        label: 'Add torrent',
+                                        icon: Icons.add_rounded,
+                                        isLoading: _submitting,
+                                        onPressed: _submitting ? null : _submit,
+                                        expand: true,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
-                ),
-              ],
+                );
+              },
             ),
           ),
         ),

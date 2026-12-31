@@ -120,9 +120,11 @@ class _DownloadDirectoryEditorState
         Container(
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: colors.surfaceContainer,
+            color: colors.surfaceContainer.withValues(alpha: 0.45),
             borderRadius: BorderRadius.circular(AppRadius.control),
-            border: Border.all(color: colors.outlineVariant),
+            border: Border.all(
+              color: colors.outlineVariant.withValues(alpha: 0.6),
+            ),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,

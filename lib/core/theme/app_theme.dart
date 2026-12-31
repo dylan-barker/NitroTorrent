@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'app_glass.dart';
 import 'app_spacing.dart';
 import 'app_typography.dart';
 
@@ -94,6 +95,9 @@ abstract final class AppTheme {
       colorScheme: colors,
     );
     final textTheme = AppTypography.buildTextTheme(base.textTheme, colors);
+    final glass = colors.brightness == Brightness.dark
+        ? AppGlassTokens.dark
+        : AppGlassTokens.light;
     final controlShape = RoundedRectangleBorder(
       borderRadius: AppRadius.controlBorder,
     );
@@ -109,7 +113,7 @@ abstract final class AppTheme {
       focusColor: colors.primary.withValues(alpha: 0.18),
       hoverColor: colors.primary.withValues(alpha: 0.08),
       appBarTheme: AppBarTheme(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
         foregroundColor: colors.onSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -130,14 +134,14 @@ abstract final class AppTheme {
         ),
       ),
       dividerTheme: DividerThemeData(
-        color: colors.outlineVariant,
+        color: colors.outlineVariant.withValues(alpha: 0.6),
         thickness: 1,
         space: 1,
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: colors.surfaceContainerLow,
-        selectedColor: colors.primaryContainer,
-        disabledColor: colors.surfaceContainer,
+        backgroundColor: colors.surfaceContainerLow.withValues(alpha: 0.55),
+        selectedColor: colors.primaryContainer.withValues(alpha: 0.88),
+        disabledColor: colors.surfaceContainer.withValues(alpha: 0.5),
         labelStyle: textTheme.labelMedium?.copyWith(
           color: colors.onSurface,
           fontWeight: FontWeight.w600,
@@ -146,12 +150,32 @@ abstract final class AppTheme {
           color: colors.onSurfaceVariant,
         ),
         checkmarkColor: colors.onPrimaryContainer,
-        side: BorderSide(color: colors.outlineVariant),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.65)),
         shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(horizontal: 6),
         labelPadding: const EdgeInsets.symmetric(horizontal: 6),
         elevation: 0,
         pressElevation: 0,
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            return states.contains(WidgetState.selected)
+                ? colors.primaryContainer.withValues(alpha: 0.88)
+                : colors.surfaceContainerHigh.withValues(alpha: 0.28);
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            return states.contains(WidgetState.selected)
+                ? colors.onPrimaryContainer
+                : colors.onSurfaceVariant;
+          }),
+          side: WidgetStatePropertyAll<BorderSide>(
+            BorderSide(color: colors.outlineVariant.withValues(alpha: 0.55)),
+          ),
+          shape: const WidgetStatePropertyAll<OutlinedBorder>(
+            RoundedRectangleBorder(borderRadius: AppRadius.controlBorder),
+          ),
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -191,7 +215,7 @@ abstract final class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: colors.surfaceContainer,
+        fillColor: colors.surfaceContainerHigh.withValues(alpha: 0.48),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
           vertical: 14,
@@ -226,7 +250,7 @@ abstract final class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         height: 68,
         elevation: 0,
-        backgroundColor: colors.surfaceContainerLow,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         indicatorColor: colors.primaryContainer,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
@@ -261,20 +285,23 @@ abstract final class AppTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: colors.surfaceContainerHigh,
+        backgroundColor: glass.panelTop,
         surfaceTintColor: Colors.transparent,
-        elevation: 3,
-        shape: const RoundedRectangleBorder(
+        elevation: 2,
+        shape: RoundedRectangleBorder(
           borderRadius: AppRadius.dialogBorder,
+          side: BorderSide(color: glass.panelBorder),
         ),
         titleTextStyle: textTheme.titleLarge,
         contentTextStyle: textTheme.bodyMedium,
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: colors.surfaceContainerLow,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
-        modalBackgroundColor: colors.surfaceContainerLow,
-        showDragHandle: true,
+        modalBackgroundColor: Colors.transparent,
+        elevation: 0,
+        modalElevation: 0,
+        showDragHandle: false,
         shape: const RoundedRectangleBorder(
           borderRadius: AppRadius.sheetBorder,
         ),

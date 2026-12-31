@@ -4,6 +4,7 @@ import '../../../../core/format/byte_format.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/glass_panel.dart';
 import '../../../../core/widgets/nitro_progress_bar.dart';
 import '../../../../data/torrent_engine/torrent_engine.dart';
 import 'torrent_status_view.dart';
@@ -69,15 +70,9 @@ class TorrentListItem extends StatelessWidget {
       meta: meta,
     );
 
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: colors.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.cardBorder,
-        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.8)),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return GlassPanel(
+      borderRadius: AppRadius.cardBorder,
+      blurSigma: 14,
       child: Stack(
         children: <Widget>[
           Positioned.fill(
@@ -87,11 +82,8 @@ class TorrentListItem extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: <Color>[
-                    colors.surfaceContainerLow,
-                    Color.alphaBlend(
-                      visual.color.withValues(alpha: isDark ? 0.055 : 0.035),
-                      colors.surfaceContainerLow,
-                    ),
+                    visual.color.withValues(alpha: isDark ? 0.07 : 0.04),
+                    Colors.transparent,
                   ],
                 ),
               ),
